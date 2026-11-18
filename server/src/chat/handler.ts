@@ -1,7 +1,11 @@
+/**
+ * 聊天主流程：校验请求、选择角色、构造 RAG/多模态上下文、调用 Pi 流式生成，并处理续写、可视化、幂等与 SSE 收尾。
+ */
+
 import { createHash } from 'node:crypto';
 import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { chat, type ChatEvent, type ChatHistoryItem, type ChatImage } from '../pi.ts';
+import { chat, dropConversationSessions, type ChatEvent, type ChatHistoryItem, type ChatImage } from '../pi.ts';
 import { checkInput, filterOutput, redactPII, StreamRedactor } from '../security/guard.ts';
 import type { Citation } from '../rag/service.ts';
 import { AGENTS, isAgentId, type AgentId } from '../agents/roles.ts';
@@ -154,6 +158,13 @@ async function loadImageContent(rows: MediaRow[]): Promise<ChatImage[]> {
   );
 }
 
+/**
+ * 构造发给模型的历史消息，按视觉能力决定是否回放图片，并限制条目数与单条长度。
+ * @param conversationId 会话 ID。
+ * @param excludeMessageId 当前消息 ID，避免重复计入。
+ * @param vision 当前模型是否支持图片。
+ * @returns 按时间正序的历史消息。
+ */
 async function buildHistory(
   conversationId: string,
   excludeMessageId: string,
@@ -213,6 +224,13 @@ async function buildHistory(
   return history;
 }
 
+/**
+ * 处理“继续生成/重新生成”：复用同一会话和模型，续写时合并重复前缀，重新生成时替换最后一条回答。
+ * @param c Hono 上下文。
+ * @param body 聊天请求。
+ * @param preset 已解析会话。
+ * @returns JSON 或 SSE 响应。
+ */
 async function handleContinuation(
   c: Context,
   body: ChatBody,
@@ -226,10 +244,9 @@ async function handleContinuation(
   if (isConversationBusy(conversation.conversation_id)) return conversationBusyResponse(c);
   if (chatGate.wouldExceedPerUser(currentLearnerId())) return perUserBusyResponse(c);
 
-  const assistant = lastMessageByRole(conversation.conversation_id, 'assistant');
-  if (!assistant) return c.json({ error: '该会话还没有可续写的回复' }, 400);
-
   const regenerate = body.regenerate === true;
+  const assistant = lastMessageByRole(conversation.conversation_id, 'assistant');
+  if (!regenerate && !assistant) return c.json({ error: '该会话还没有可续写的回复' }, 400);
   traceLog('chat.input', {
     conversation: conversation.conversation_id,
     continue: !regenerate,
@@ -243,23 +260,29 @@ async function handleContinuation(
       : undefined;
 
   let modelInput: string;
+  let routeInput: string;
   let history: ChatHistoryItem[];
   let replaceMessageId: string | null = null;
   if (regenerate) {
     const user = lastMessageByRole(conversation.conversation_id, 'user');
     if (!user) return c.json({ error: '该会话还没有可重新生成的问题' }, 400);
-    modelInput = redactPII(user.content).text || '请重新回答上一条问题。';
-    history = await buildHistory(conversation.conversation_id, assistant.message_id, vision);
-    if (history[history.length - 1]?.role === 'user') history = history.slice(0, -1);
-    replaceMessageId = assistant.message_id;
+    routeInput = redactPII(user.content).text || '请重新回答上一条问题。';
+    // 保留原用户消息（含图片）在历史中，只替换它的回答；不要把它从历史里删掉，
+    // 否则图片题重新生成时模型看不到原题。
+    history = await buildHistory(conversation.conversation_id, assistant?.message_id ?? '', vision);
+    modelInput = '请重新回答上一条问题，给出完整、准确、格式规范的解答。';
+    replaceMessageId = assistant?.message_id ?? null;
+    // 清掉旧 AgentSession，避免重新生成时把上一次被拦截/截断的残缺回答继续喂回模型。
+    dropConversationSessions(conversation.conversation_id);
   } else {
-    modelInput = manualContinuationPrompt(assistant.content);
+    modelInput = manualContinuationPrompt(assistant!.content);
+    routeInput = modelInput;
     history = await buildHistory(conversation.conversation_id, '', vision);
   }
 
   const decision: { agent: AgentId; reason: string } = isAgentId(body.agent)
     ? { agent: body.agent, reason: '用户指定' }
-    : await routeMessage(modelInput);
+    : await routeMessage(routeInput);
   const conversationInfo = conversationPayload(conversation);
 
   const saveAssistant = (text: string, citations: Citation[]): boolean => {
@@ -392,6 +415,13 @@ async function handleContinuation(
   }
 }
 
+/**
+ * 在回答完成后判断是否已有可用预置/模型可视化；失败不阻断文字回答。
+ * @param question 原题。
+ * @param hasImages 是否附带图片。
+ * @param answerText 已生成回答。
+ * @returns 可视化及匹配来源，或 null。
+ */
 async function autoVisualize(
   question: string,
   hasImages: boolean,
@@ -413,6 +443,13 @@ async function autoVisualize(
   }
 }
 
+/**
+ * 聊天 HTTP/SSE 总入口：完成前置校验、并发门限、角色路由、图片/OCR、历史与 RAG 装配、模型流式生成、续写、可视化与幂等收尾。
+ * @param c Hono 请求上下文。
+ * @param body 已解析的聊天请求。
+ * @param preset 路由层已解析的会话；为空时按 body 创建或查找。
+ * @returns 非流式 JSON 或 SSE 响应。
+ */
 export async function handleChat(
   c: Context,
   body: ChatBody,

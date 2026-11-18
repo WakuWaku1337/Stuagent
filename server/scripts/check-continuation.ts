@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证回复完整性判断与自动/手动续写拼接。
+ */
+
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -26,6 +30,8 @@ report(looksIncomplete('公式 $x+1') === true, 'detect unclosed inline math');
 report(looksIncomplete('公式 $x+1$') === false, 'accept closed inline math');
 report(looksIncomplete('$$x+1') === true, 'detect unclosed display math');
 report(looksIncomplete('\\begin{cases} x, & x>0') === true, 'detect unclosed cases block');
+report(looksIncomplete('答案：$m\\in(-2,-1]$，符合题意。') === false, 'interval math is not truncated');
+report(looksIncomplete('区间 $x\\in[0,1)$ 也是完整的。') === false, 'half-open interval is not truncated');
 
 const shared = '这是已经生成的回答内容，需要在断点处继续。';
 report(
@@ -38,6 +44,18 @@ report(
 );
 report(mergeContinuation('已有内容', '') === '已有内容', 'empty continuation keeps text');
 report(mergeContinuation('公式 $x+', '1$ 结束') === '公式 $x+1$ 结束', 'merge math boundary without newline');
+report(
+  mergeContinuation('前文 $x+1$', '## 下一节') === '前文 $x+1$\n\n## 下一节',
+  'separate continued heading from closed formula',
+);
+report(
+  mergeContinuation('前文', '- 列表项') === '前文\n\n- 列表项',
+  'separate continued list block',
+);
+report(
+  mergeContinuation('前文\n', '| 表头 |') === '前文\n\n| 表头 |',
+  'separate continued table from single newline',
+);
 
 const prompt = continuationPrompt('末尾内容', 2);
 report(
@@ -61,6 +79,8 @@ report(
   'handler and pi share history item truncation',
 );
 report(!/slice\(-24\)/.test(piSource) && !/\b8000\b/.test(piSource), 'pi no longer hardcodes 24 / 8000');
+report(handlerSource.includes('dropConversationSessions(conversation.conversation_id)'), 'regenerate drops stale agent session');
+report(!/history\.slice\(0, -1\)/.test(handlerSource), 'regenerate keeps original user message with images in history');
 
 console.log(failures === 0 ? 'ALL PASS' : `---\n${failures} FAILED`);
 process.exitCode = failures === 0 ? 0 : 1;

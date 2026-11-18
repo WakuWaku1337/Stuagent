@@ -1,3 +1,7 @@
+/**
+ * 回复完整性检测与续写：识别未闭合结构，合并续写片段并构造自动/手动续写提示。
+ */
+
 export const MAX_CONTINUATIONS = 3;
 
 const CONTINUATION_TAIL = 1200;
@@ -19,6 +23,12 @@ export function looksIncomplete(text: string): boolean {
   const casesClose = (visible.match(/\\end\{cases\}/g) ?? []).length;
   if (casesOpen !== casesClose) return true;
 
+  // 括号只用于判断“正文”是否收尾；必须先剔除公式，否则区间写法
+  // （如 $m\in(-2,-1]$）会被误判成缺少右括号，触发自动续写并拼接出重复长文。
+  const prose = visible.replace(
+    /\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$(?:\\.|[^$\n])+?(?<!\\)\$/g,
+    '',
+  );
   const pairs: [string, string][] = [
     ['(', ')'],
     ['（', '）'],
@@ -27,12 +37,12 @@ export function looksIncomplete(text: string): boolean {
     ['{', '}'],
   ];
   for (const [open, close] of pairs) {
-    const opens = trimmed.split(open).length - 1;
-    const closes = trimmed.split(close).length - 1;
+    const opens = prose.split(open).length - 1;
+    const closes = prose.split(close).length - 1;
     if (opens > closes) return true;
   }
 
-  return /[，、,:：；;（(【\[《<—\-]$/.test(trimmed);
+  return /[，、,:：；;（(【\[《<{—\-\\]$/.test(trimmed);
 }
 
 /** 拼接续写片段：优先消掉模型重复输出的重叠前缀。 */
@@ -47,10 +57,18 @@ export function mergeContinuation(existing: string, addition: string): string {
       return existing + next.slice(length);
     }
   }
+
+  // 只有“公式尚未闭合”时才允许直接黏接；公式已经闭合时，续写的新标题/表格
+  // 必须另起 Markdown 块，否则 ##、| 等标记会被当成上一段正文原样显示。
   const existingDollars = (existing.replace(/(?<!\\)\$\$/g, '').match(/(?<!\\)\$/g) ?? []).length;
-  const mathBoundary = existing.endsWith('$') || next.startsWith('$') || existing.endsWith('\\') || existingDollars % 2 === 1;
-  const needBreak = !existing.endsWith('\n') && !/^\s/.test(addition) && !mathBoundary;
-  return existing + (needBreak ? '\n' : '') + next;
+  const mathOpen = existing.endsWith('\\') || existingDollars % 2 === 1;
+  if (mathOpen) return existing + next;
+
+  const startsBlock = /^(#{1,6}\s|>|[-*+]\s|\d+\.\s|\||```|---)/.test(next);
+  if (existing.endsWith('\n')) {
+    return `${existing}${startsBlock && !existing.endsWith('\n\n') ? '\n' : ''}${next}`;
+  }
+  return `${existing}${startsBlock ? '\n\n' : '\n'}${next}`;
 }
 
 function tailOf(text: string): string {

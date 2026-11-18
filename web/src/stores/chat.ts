@@ -1,3 +1,7 @@
+/**
+ * 聊天状态仓库：管理消息、流式状态、待上传图片、本地缓存和发送/续写流程。
+ */
+
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { streamChatIn, type Citation } from '../api/chat';
@@ -174,6 +178,11 @@ export const useChatStore = defineStore('chat', () => {
     pendingImages.value = [];
   }
 
+  /**
+   * 预处理并上传最多 4 张图片；单张失败会移除占位并继续处理其余图片。
+   * @param files 用户选择的文件。
+   * @returns 可展示的错误消息数组。
+   */
   async function addImages(files: File[]): Promise<string[]> {
     const errors: string[] = [];
     const room = 4 - pendingImages.value.length;
@@ -205,6 +214,10 @@ export const useChatStore = defineStore('chat', () => {
     return errors;
   }
 
+  /**
+   * 加载会话列表，并用递增 token 丢弃过期请求结果。
+   * @param q 搜索词。
+   */
   async function loadConversations(q = search.value) {
     const token = ++listToken;
     loadingList.value = true;
@@ -222,6 +235,10 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * 打开会话：先展示本地最近缓存，再拉取服务端详情；通过 token 防止快速切换时旧响应覆盖新会话。
+   * @param id 会话 ID。
+   */
   async function open(id: string) {
     if (!id) return;
     stop();
@@ -258,6 +275,10 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * 静默刷新会话消息并保留本地已加载的较早分页与未完成标记。
+   * @param id 会话 ID。
+   */
   async function refreshSilently(id: string) {
     try {
       const detail = await fetchConversation(id, 30);
@@ -297,6 +318,11 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * 发送消息：乐观插入用户与助手占位消息，消费 SSE 增量，结束后刷新会话；空回复会从界面移除。
+   * @param text 用户文本。
+   * @param reasoning 可选思考强度。
+   */
   async function send(text: string, reasoning?: 'low' | 'medium' | 'high') {
     const message = text.trim();
     const images = pendingImages.value
@@ -373,10 +399,24 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * 对最后一条回答执行继续生成或重新生成，并复用同一流式处理逻辑。
+   * @param action continue 或 regenerate。
+   */
   async function continueLast(action: 'continue' | 'regenerate') {
     if (streaming.value || !conversationId.value) return;
     error.value = '';
     const id = conversationId.value;
+    if (action === 'regenerate') {
+      // 先把旧回答从界面移除；否则上一次被拦截/截断的残缺回答会一直留在上方，
+      // 看起来像是“重新生成出了乱码”，实际上只是旧消息还没被服务端替换。
+      for (let i = messages.value.length - 1; i >= 0; i -= 1) {
+        if (messages.value[i].role === 'assistant') {
+          messages.value.splice(i, 1);
+          break;
+        }
+      }
+    }
     const reply: ChatMessage = { role: 'assistant', content: '', created_at: Date.now() };
     messages.value.push(reply);
     streaming.value = true;
@@ -424,10 +464,16 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * 中止当前聊天流。
+   */
   function stop() {
     controller?.abort();
   }
 
+  /**
+   * 清空当前会话状态、待发图片、分页游标和临时错误。
+   */
   function reset() {
     stop();
     clearPendingImages();
@@ -441,6 +487,9 @@ export const useChatStore = defineStore('chat', () => {
     loadingOlder.value = false;
   }
 
+  /**
+   * 使用 before 游标向前加载更早消息，并按 message_id 去重。
+   */
   async function loadOlder() {
     const id = conversationId.value;
     const cursor = nextCursor.value;
@@ -466,12 +515,21 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /**
+   * 重命名会话并同步列表与当前标题。
+   * @param id 会话 ID。
+   * @param title 新标题。
+   */
   async function rename(id: string, title: string) {
     const updated = await apiUpdateConversation(id, { title });
     mergeConversation(updated);
     if (conversationId.value === id) conversationTitle.value = updated.title;
   }
 
+  /**
+   * 切换会话置顶状态并重新排序。
+   * @param id 会话 ID。
+   */
   async function togglePin(id: string) {
     const item = conversations.value.find((c) => c.conversation_id === id);
     if (!item) return;
@@ -479,6 +537,10 @@ export const useChatStore = defineStore('chat', () => {
     mergeConversation(updated);
   }
 
+  /**
+   * 删除会话、同步本地列表/最近缓存；若删除当前会话则重置状态。
+   * @param id 会话 ID。
+   */
   async function remove(id: string) {
     await apiDeleteConversation(id);
     conversations.value = conversations.value.filter((c) => c.conversation_id !== id);
