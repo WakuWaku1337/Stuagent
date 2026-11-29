@@ -1,5 +1,9 @@
 ## Agent skills
 
+### Docs map
+
+Start here for any document: `docs/README.md` (baseline docs, 施工文档 index, runbooks, maintenance rules).
+
 ### Issue tracker
 
 Issues live in GitHub Issues of `WakuWaku1337/Stuagent`. See `docs/agents/issue-tracker.md`.

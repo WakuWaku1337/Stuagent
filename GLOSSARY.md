@@ -33,7 +33,8 @@
 - **服务端权威计时**：剩余时间以服务端 `server_now` 与 `ends_at` 为准，前端用 `performance.now()` 单调时钟渲染，不依赖 tick 累计；页面隐藏或刷新后以服务端状态恢复。
 - **接管（takeover）**：同账号同一时间只允许一个 `running/paused` 会话；另一个窗口可显式接管，旧窗口后续操作返回 `409 FOCUS_CONTROLLED_ELSEWHERE`。
 - **待休息（pendingBreak）**：专注到点但页面关闭/未自动开休时，服务端只结算专注；前端显示“待休息”，用户点击后才创建休息，不补开休息。
-- **专注统计口径**：只统计 `phase='focus' AND status='completed' AND elapsed_seconds>=30`；暂停时长不计，跳过不计；按 `planId + taskId` 或 `subject` 筛选，日期按 `Asia/Shanghai`。
+- **专注入口（focus chip）**：全局顶栏的常驻胶囊，`FocusEntry.vue` 是唯一调用 `focus.init()` 的组件；桌面开 352px 浮层，≤900px 开底部抽屉，两者共用 `FocusSheet.vue` 与 `FocusPanel.vue`。
+- **专注统计口径**：只统计 `phase='focus' AND status='completed' AND elapsed_seconds>=30`；暂停时长不计，跳过不计；按 `planId + taskId` 或 `subject` 筛选，日期按 `Asia/Shanghai`。与 #8 验收口径（跳过但 ≥30 秒也应计入分钟）暂时不一致，统一前以本定义为准。
 - **任务确认**：关联今日计划任务的专注完成后只弹确认，用户点“标记完成”才调用 `togglePlanTask`；自动下一轮不继承上一轮任务。
 - **系统通知降级**：仅 `window.isSecureContext` 且用户授权时启用 Web Notification；HTTP 环境隐藏开关，保留页面提示音、标题倒计时与振动。
 

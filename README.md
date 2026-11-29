@@ -4,7 +4,9 @@
 
 - 设计文档：[智学Agent项目设计文档.md](./智学Agent项目设计文档.md)
 - 实施进度：[PROGRESS.md](./PROGRESS.md)
-- Agent 配置：[AGENTS.md](./AGENTS.md) 与 `docs/agents/`
+- 术语表：[GLOSSARY.md](./GLOSSARY.md)
+- 文档地图（全部文档与施工记录索引）：[docs/README.md](./docs/README.md)
+- Agent 配置：[AGENTS.md](./AGENTS.md) 与 `docs/agents/`；编码规范：[CODING_STANDARDS.md](./CODING_STANDARDS.md)
 
 ## 能做什么
 
@@ -268,6 +270,7 @@ npm run dev                # server 3000 + web 5173
 - 上传限制：单文件 50MB、单次最多 50 个文件、单次总大小 200MB；前端提前校验，后端唯一来源为 `server/src/documents/limits.ts`。上传界面只显示状态与 OCR 进度，不显示浏览器上传进度条。
 - 学习计划学科口径：`subject-goal.ts` 从目标解析学科与截止天数，`plan-scope.ts` 只纳入同学科掌握度/错题/资料；目标与表单学科冲突返回 `PLAN_SUBJECT_MISMATCH`。`plan-strategies.ts` 按英语/数学/通用策略和分钟预算生成任务，任务带 `subject`/`minutes`；指定学科时跨科任务会在落库前以 `PLAN_SCOPE_INVALID`/`PLAN_BUDGET_INVALID` 拒绝。
 - MCP 密钥边界：`server/data/pi-agent/mcp.json` 只同步命令/URL/工具开关，不写解密后的 env/headers；实际调用由服务端从加密 DB 解密后建立连接。数据库加密不等于所有落盘副本都加密。
+- 番茄钟数据：`focus_sessions`（每轮一行，`phase`/`status`/`planned_seconds`/`elapsed_seconds`/`ends_at`/`local_date`）与 `focus_settings`（学习者级设置）；`idx_focus_active` 是 `status IN ('running','paused')` 的部分唯一索引，保证同账号只有一个进行中阶段。统计当前只计 `completed` 且 `elapsed_seconds>=30` 的专注段，与 #8 验收口径的差异见设计文档 §6.18.5。
 
 ## 主要 API
 
@@ -281,6 +284,7 @@ npm run dev                # server 3000 + web 5173
 | 资料 | `POST/GET /api/documents`、`POST /api/documents/batch`、`/api/documents/:id`；OCR：`GET /api/documents/:id/ocr`、`GET .../ocr/pages/:page/image`、`PUT .../ocr/pages/:page`、`POST .../ocr/confirm`、`POST .../ocr/retry`；`/reparse`、`/index`；`POST /api/knowledge/search` |
 | 治理 | `GET /api/governance/summary`、`/documents`、`/conflicts`、`/quality-events`、`/versions/:id`；`POST /api/governance/documents/:id/publish`、`/deprecate`、`/rescan`、`/scan-now`；`POST /api/governance/conflicts/:id/resolve`（管理员） |
 | 学习 | `/api/quiz/*`、`/api/wrongbook/*`、`/api/mastery`、`/api/memory/*`、`/api/plan/*`、`/api/daily/*` |
+| 专注 | `GET /api/focus/state`、`/stats`；`POST /api/focus/start`；`PUT /api/focus/settings`；`POST /api/focus/:id/pause`、`resume`、`takeover`、`complete`、`skip` |
 | 考试 | `POST /api/reviews/recognize`、`/api/reviews/:id/analyze`；`GET /api/reviews`、`/compare` |
 | 媒体/语音 | `/api/media/upload`、`/api/media/:id`、`/api/media/storage`、`/api/asr`、`/api/tts` |
 | 可视化 | `GET/POST /api/visualize`、`GET/DELETE /api/visualize/:id`、`POST /api/visualize/generate`、`/api/courseware/:id` |

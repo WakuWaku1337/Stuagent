@@ -2,13 +2,15 @@
 
 | 项目   | 内容                         |
 | ---- | -------------------------- |
-| 文档版本 | v0.35（治理台可用性增补） |
+| 文档版本 | v0.36（专注与番茄钟） |
 | 编写日期 | 2026-11-06                 |
-| 修订日期 | 2026-11-29（v0.35）          |
+| 修订日期 | 2026-11-29（v0.36）          |
 | 项目代号 | EduPi（中文名 "智学"，可改名）        |
 | 基础框架 | Pi Coding Agent（pi.dev）    |
 | 文档状态 | 当前实现基线（未实现项已标注） |
 
+> v0.36 变更：新增 §6.18 专注与番茄钟（服务端权威计时、休息循环、跨窗口接管、计划任务联动、统计口径与已知差异）；§3.1、§6.5、§7.1、§8、附录 B 同步；前端入口为顶栏胶囊 + 浮层（桌面）/ 底部弹层（手机）。
+>
 > v0.35 变更：治理台质量事件按上传文件名展示，阶段/指标/动作中文化、数值两位小数；上传/重解析在字段缺失时从文件名与来源路径推断教材版本和权威等级，并补齐人教版教材的生产存量数据。
 
 ***
@@ -93,6 +95,7 @@
 | 解题视频   | 中文配音、双语字幕解题视频                      | P2  | edulab                 |
 | 安全治理   | 防注入、输出过滤、隐私脱敏                      | P2  | SuperAgent（安全 SDK）     |
 | 账号与认证  | 用户名密码注册登录、手机号/邮箱联系信息、会话管理、按账号隔离学习数据、管理员建号/停用/重置密码 | P1（公网部署必需） | 自研（会话 Cookie + scrypt） |
+| 专注与番茄钟 | 顶栏胶囊入口、服务端权威计时、跨窗口接管、休息循环、今日计划任务联动、专注统计 | P1 | 自研 |
 
 ### 3.2 功能边界（本期不做）
 
@@ -757,6 +760,7 @@ MCP 用于接入管理员配置的外部工具服务，不是内置 RAG / OCR / 
 | GET | /api/mastery | 掌握度 |
 | POST | /api/reviews/recognize、/api/reviews/:id/analyze | 试卷识别与复盘分析 |
 | GET | /api/plan | 学习计划 |
+| GET/POST | /api/focus/state、/stats、/start；PUT /api/focus/settings；POST /api/focus/:id/pause\|resume\|takeover\|complete\|skip | 番茄钟状态、统计与会话动作 |
 
 > 本表为主要 API 摘要，非完整清单；完整路由以 `server/src/routes` 为准。POST /api/chat 由请求体 stream 字段决定是否 SSE。
 ### 6.6 BKT 贝叶斯知识追踪
@@ -1748,6 +1752,60 @@ flowchart TD
 * 管理员使用强口令，生产环境不存在默认密码；演示账号上线前删除。
 * 本期不做：邮箱验证码、邮件找回、CAPTCHA、管理员 2FA、邀请码、按账号用量配额；需要时在后续迭代补齐。
 
+### 6.18 专注与番茄钟（服务端权威计时）
+
+番茄钟不是独立页面，而是全局壳层里的常驻入口：桌面顶栏胶囊 + 352px 浮层，手机顶栏胶囊 + 底部弹层。计时权威在服务端，客户端只负责渲染、触发结算与提醒。
+
+#### 6.18.1 计时模型
+
+* 一次专注或休息对应 `focus_sessions` 一行；`phase` 取 `focus / short_break / long_break`，`status` 取 `running / paused / completed / abandoned`。
+* 开始写 `started_at`、`planned_seconds`、`ends_at = started_at + planned_seconds × 1000`；暂停写 `paused_at` 并把本段计入的秒数累加到 `elapsed_seconds`；继续时按 `now + (planned_seconds − elapsed_seconds)` 重算 `ends_at`。
+* 前端保存 `serverOffsetMs`，用 `performance.now()` 单调时钟渲染剩余时间，不按 `setInterval` 次数累加，标签页节流不漂移。
+* 到点由持有控制权的窗口调用 `POST /:id/complete`；服务端校验 `ends_at <= now` 才结算，否则返回 `409 FOCUS_NOT_DUE`。
+* 同账号同一时刻只允许一个 `running/paused` 会话，由部分唯一索引 `idx_focus_active` 兜底；并发开始返回 `409 FOCUS_ACTIVE`。
+* `local_date` 按 `Asia/Shanghai` 落库，统计不依赖客户端时区。
+
+#### 6.18.2 休息循环与接管
+
+| 场景 | 行为 |
+| --- | --- |
+| 专注到点 | 记 `completed`；`autoStartBreak=1` 立即创建休息会话，否则前端显示“待休息”，用户点击才创建（关闭页面不补开休息） |
+| 休息到点 | 记 `completed`；`autoStartNext=1` 进入下一轮专注，否则停住等用户 |
+| 第 4 轮专注结束 | 长休 `longBreakMinutes`（默认 15），其余短休 5 分钟；轮次按 `round_no` 递增 |
+| 跳过 | 记 `abandoned` 并立即结束；专注跳过不计入统计 |
+| 另一窗口接管 | `POST /:id/takeover` 改写 `controller_id`；旧窗口后续动作返回 `409 FOCUS_CONTROLLED_ELSEWHERE`，前端显示“其他窗口”而不是报错 |
+
+#### 6.18.3 前端入口
+
+* `web/src/components/FocusEntry.vue`：唯一调用 `focus.init()` 的组件。桌面渲染胶囊（阶段 + 剩余时间 + 直接开始/暂停），点击展开 `el-popover`；≤900px 换成顶栏胶囊 + `el-drawer` 底部弹层。窄桌面（≤1180px）隐藏顶栏日期给胶囊让位。
+* `FocusSheet.vue`：面板主体，浮层与抽屉共用；`FocusPanel.vue` 提供设置与统计两个 tab。
+* 设置项：15/25/45 分钟档、自动开始休息、全自动下一轮、提示音、系统通知。系统通知只在 `window.isSecureContext` 时出现开关，偏好存 `localStorage`（`edupi.focus.notify`），不进数据库。
+* 提醒：到点提示音（首次用户手势解锁 `AudioContext`）、`document.title` 倒计时（如 `14:58 · 模拟考试`）、移动端 `navigator.vibrate([120, 60, 120])`；HTTP 环境系统通知降级为说明文字。
+
+#### 6.18.4 学习计划联动
+
+* 开始前可选今日未完成计划任务；服务端校验任务归属与当天状态，非法返回 `422 FOCUS_TASK_INVALID`。
+* 专注完成后前端弹“标记完成 / 暂不”，用户确认后才调用计划勾选；自动下一轮不继承上一轮任务。
+* 计划任务被删除或已完成时，确认卡片转为“任务不可用”，只提供“查看学习计划”。
+
+#### 6.18.5 统计口径
+
+* 维度：今日专注分钟、今日完成番茄数、连续天数、近 7 天柱状、最近记录；筛选支持 `planId + taskId` 或 `subject`。
+* 当前实现：`phase='focus' AND status='completed' AND elapsed_seconds >= 30`，暂停时长不计；最近记录取 8 条。
+* **已知差异（待拍板）**：#8 验收要求“已结束会话按实际秒数汇总、不足 30 秒才不计”，即跳过但 ≥30 秒的专注也应计入分钟。当前代码把 `abandoned` 整段排除，`elapsed_seconds >= 30` 在生产中实际不生效；`check-focus.ts` 的 40 分钟断言固化了现状。统一时需同时改代码、断言与本节。
+
+#### 6.18.6 API 与错误码
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/focus/state?clientId=` | 当前会话、设置与今日摘要（只读） |
+| GET | `/api/focus/stats?date=&subject=&planId=&taskId=` | 按日 / 任务 / 学科聚合 |
+| POST | `/api/focus/start` | 开始专注（201） |
+| PUT | `/api/focus/settings` | 更新设置（进行中会话不回溯改时长） |
+| POST | `/api/focus/:id/pause`、`resume`、`takeover`、`complete`、`skip` | 会话动作 |
+
+错误码：`FOCUS_ACTIVE`、`FOCUS_CONTROLLED_ELSEWHERE`、`FOCUS_NOT_RUNNING`、`FOCUS_NOT_DUE`、`FOCUS_NOT_PAUSED`、`FOCUS_NOT_ACTIVE`、`FOCUS_BREAK_NOT_PENDING`、`FOCUS_TASK_INVALID`、`FOCUS_MINUTES_INVALID`、`FOCUS_DATE_INVALID`、`FOCUS_CLIENT_REQUIRED`。
+
 ***
 
 ## 7. 数据设计
@@ -1781,6 +1839,8 @@ erDiagram
     LEARNER ||--o{ VISUALIZATION : owns
     LEARNER ||--o{ USAGE_RECORD : generates
     MESSAGE }o--o| VISUALIZATION : references
+    LEARNER ||--o{ FOCUS_SESSION : focuses
+    LEARNER ||--o| FOCUS_SETTINGS : configures
 
     USER {
         string user_id PK
@@ -2011,6 +2071,38 @@ erDiagram
         string trace_id
         int created_at
     }
+    FOCUS_SESSION {
+        string session_id PK
+        string learner_id FK
+        string controller_id
+        string plan_id
+        string task_id
+        string task_title
+        string subject
+        string phase
+        int round_no
+        int planned_seconds
+        int elapsed_seconds
+        int started_at
+        int ends_at
+        int paused_at
+        string status
+        int completed_at
+        string local_date
+        int created_at
+        int updated_at
+    }
+    FOCUS_SETTINGS {
+        string learner_id PK
+        int focus_minutes
+        int short_break_minutes
+        int long_break_minutes
+        int rounds_before_long
+        int auto_start_break
+        int auto_start_next
+        int sound_enabled
+        int updated_at
+    }
 ```
 ### 7.2 存储策略
 
@@ -2074,7 +2166,7 @@ erDiagram
 | P0 MVP | 跑通最小学习闭环 | 已完成：Node 服务 + Vue3 前端、对话、资料上传与 RAG、错题/出题基础能力 |
 | P1 | 完整学习与诊断 | 已完成：题库、模考、BKT 掌握度、四个角色、拍照答疑、考试复盘；Router/Worker 双层编排未实现 |
 | P1.5 | 账号与多用户 | 已完成：注册登录、服务端会话、首个管理员、按账号隔离数据/文件/RAG collection、管理员建号与停用 |
-| P2 | 体验增强与安全 | 已完成：VizPlan v2 统一可视化、存储治理、MCP 确认机制、质量门与治理台；解题视频、完整安全 SDK 未实现 |
+| P2 | 体验增强与安全 | 已完成：VizPlan v2 统一可视化、存储治理、MCP 确认机制、质量门与治理台、专注与番茄钟（服务端权威计时 / 统计 / 计划联动）；解题视频、完整安全 SDK 未实现 |
 
 ***
 
@@ -2235,7 +2327,7 @@ flowchart TD
 
 * DSH（DeepSeek Harness）：[https://dshai.org/](https://dshai.org/) ；官方介绍：[https://www.deepseek.com/harness/en/](https://www.deepseek.com/harness/en/)
 
-## 附录 B：实现对齐清单（v0.35）
+## 附录 B：实现对齐清单（v0.36）
 
 | 维度 | 实现文件或模块 | 与规划态的差异 |
 | --- | --- | --- |
@@ -2261,5 +2353,7 @@ flowchart TD
 | 治理台展示与元数据推断 | `server/src/routes/governance.ts`、`server/src/documents/service.ts`、`web/src/views/GovernanceView.vue` | 质量事件关联文件名并中文化展示；上传/重解析从文件名与来源路径保守推断 `edition/authority_tier`，显式字段优先；无法识别仍按 3 |
 | Milvus v3 | `server/src/rag/milvus.ts`、`server/src/rag/service.ts` | v1/v2 无治理字段；v3 增加 `grade/authority_tier/doc_version/role/governance_status/conflict_group/start_ms/end_ms`，默认只检索 `published` 且排除答案角色 |
 | 治理自检 | `server/scripts/check-governance.ts`、`server/scripts/migrate-governance.ts`、`npm run check:governance` / `migrate:governance` | 规划态无治理数据迁移与自检；实现回填旧文档/切片并验证清洗、质量门、SimHash、v3 开关与冲突上下文 |
+| 专注与番茄钟 | `server/src/learning/focus.ts`、`server/src/routes/focus.ts`、`server/src/store.ts`、`web/src/stores/focus.ts`、`FocusEntry.vue`、`FocusSheet.vue`、`FocusPanel.vue`、`server/scripts/check-focus.ts` | 规划态无专注/番茄钟；实现服务端权威计时、`idx_focus_active` 保证单活跃会话、跨窗口接管、休息循环、计划任务校验与用户确认、统计聚合；统计口径与 #8 的差异见 §6.18.5 |
+| 工程护栏 | `CODING_STANDARDS.md`、`docs/agents/deploy.md`、`.github/workflows/ci.yml`、`.gitattributes` | 规划态无 review 规则 / CI / 发布手册；实现 4 条判断类规则、`tsc + web build + check:focus` 的 CI、发布与回滚流程；eslint/prettier 暂缓 |
 
 > 本附录与正文冲突时，以本附录与当前代码为准；代码为最终事实基线。
