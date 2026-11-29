@@ -1,3 +1,5 @@
+<!-- 学习首页：聚合掌握度、每日任务、近期对话和快捷入口。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -78,6 +80,9 @@ function fmtDate(ts: number) {
   return new Date(ts).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' });
 }
 
+/**
+ * 加载首页掌握度、每日任务、考试与近期会话概览。
+ */
 async function load() {
   loading.value = true;
   const results = await Promise.allSettled([

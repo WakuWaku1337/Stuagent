@@ -1,3 +1,7 @@
+/**
+ * 统一可视化协议：定义 VizPlan v2 文档、各场景、渲染模型与诊断信息类型。
+ */
+
 export type VizDocumentKind =
   | 'function-graph'
   | 'conic'
@@ -11,6 +15,7 @@ export type VizDocumentKind =
 
 export type VizDiagnosticSeverity = 'info' | 'warning' | 'error';
 
+/** 单条校验/渲染诊断；severity 为 error 时文档不得进入渲染。 */
 export interface VizDiagnostic {
   code: string;
   severity: VizDiagnosticSeverity;
@@ -19,6 +24,7 @@ export interface VizDiagnostic {
   path?: string;
 }
 
+/** 函数定义：body 为普通表达式时使用，piecewise 存在时按条件分支求值。 */
 export interface FunctionDefinitionV2 {
   name: string;
   params: string[];
@@ -62,6 +68,7 @@ export type RegionSpec =
   | { kind: 'between'; lower: Boundary; upper: Boundary; role: 'solution' }
   | { kind: 'condition'; condition: string; axis: 'x' | 'y'; role: 'solution' };
 
+/** 函数图像场景：定义、可见曲线、参数、视口、特征点和区域共同决定渲染结果。 */
 export interface FunctionGraphScene {
   definitions: FunctionDefinitionV2[];
   curves: CurveRef[];
@@ -71,6 +78,7 @@ export interface FunctionGraphScene {
   regions: RegionSpec[];
 }
 
+/** 圆锥曲线场景：expression 为隐式方程，view 为搜索与展示范围。 */
 export interface ConicScene {
   expression: string;
   label: string;
@@ -89,6 +97,7 @@ export interface AuxiliarySpec {
   reason?: string;
 }
 
+/** 立体几何场景：点、棱、面及辅助线/截面。 */
 export interface SolidGeometryScene {
   points: Point3D[];
   edges: [string, string][];
@@ -97,12 +106,14 @@ export interface SolidGeometryScene {
   labels: boolean;
 }
 
+/** 分子场景：保存 XYZ/SDF/MOL 原始数据与展示样式。 */
 export interface MoleculeScene {
   format: 'xyz' | 'sdf' | 'mol';
   style: 'stick' | 'sphere' | 'line';
   data: string;
 }
 
+/** 三维函数/地形场景：可用表达式生成网格，也可直接给出网格数据。 */
 export interface SurfaceScene {
   expression?: string;
   grid?: number[][];
@@ -117,6 +128,7 @@ export interface BiologyPart {
   color: string;
 }
 
+/** 生物结构场景：由带位置、半径和颜色的部件组成。 */
 export interface BiologyScene {
   parts: BiologyPart[];
 }
@@ -128,10 +140,12 @@ export type DiagramElement =
   | { kind: 'circle'; x: number; y: number; r: number; label?: string; color?: string }
   | { kind: 'text'; x: number; y: number; text: string; color?: string };
 
+/** 通用示意图场景：仅允许基础图元，不接受任意 HTML/样式。 */
 export interface DiagramScene {
   elements: DiagramElement[];
 }
 
+/** 统一可视化文档 v2：顶层元数据、来源、场景和诊断，是持久化与渲染的契约。 */
 export interface VizDocumentV2 {
   schema: 'edupi.viz/v2';
   kind: VizDocumentKind;
@@ -182,6 +196,7 @@ export interface ConicSegment {
   to: { x: number; y: number };
 }
 
+/** 笛卡尔渲染模型：编译后的视口、曲线、区域、特征点和圆锥曲线线段。 */
 export interface CartesianRenderModel {
   view: { x: [number, number]; y: [number, number] };
   curves: RenderCurve[];

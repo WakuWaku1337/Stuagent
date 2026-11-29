@@ -1,3 +1,7 @@
+/**
+ * 测试辅助：启动最小 MCP 服务，验证 stdio/HTTP 工具发现和调用。
+ */
+
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';

@@ -1,5 +1,14 @@
+/**
+ * 圆锥曲线建模器：识别曲线表达式并生成 v2 圆锥曲线场景。
+ */
+
 import { clampText, normalizeExpression, normalizeText, type ModeledVisualization } from './core.ts';
 
+/**
+ * 识别椭圆、双曲线、抛物线等条件，生成隐式方程和视口。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelConic(question: string): ModeledVisualization | null {
   const text = normalizeText(question);
   if (!/椭圆|双曲线|抛物线|圆锥曲线/.test(text)) return null;

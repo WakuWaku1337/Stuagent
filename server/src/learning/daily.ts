@@ -1,3 +1,7 @@
+/**
+ * 每日练习：计算薄弱点、连续练习天数，并负责开始练习、作答、历史和概览统计。
+ */
+
 import { db } from '../store.ts';
 import { currentLearnerId } from './context.ts';
 import { listMastery } from './mastery.ts';
@@ -152,6 +156,10 @@ function parseSnapshotPoint(raw: string): string {
   }
 }
 
+/**
+ * 综合低掌握度知识点和到期错题，选出今日最多三个练习重点。
+ * @returns 知识点列表；没有弱项时返回“综合”。
+ */
 export function dailyFocusPoints(): string[] {
   const weak = listMastery(currentLearnerId())
     .filter((row) => row.probability < 0.85)
@@ -235,6 +243,11 @@ function answeredIds(sessionId: string): string[] {
   ).map((row) => row.question_id);
 }
 
+/**
+ * 从今天或昨天开始向前统计连续完成每日练习的天数。
+ * @param date 基准日期，默认今天。
+ * @returns 连续完成天数。
+ */
 export function dailyStreak(date = isoDate()): number {
   const rows = db
     .prepare("SELECT date FROM daily_practices WHERE learner_id = ? AND status = 'completed' ORDER BY date DESC LIMIT 400")
@@ -250,6 +263,11 @@ export function dailyStreak(date = isoDate()): number {
   return streak;
 }
 
+/**
+ * 读取最近的每日练习记录。
+ * @param limit 最大条数。
+ * @returns 日期、状态、分数和题数列表。
+ */
 export function dailyHistory(limit = 7): DailyHistoryItem[] {
   return db
     .prepare(
@@ -259,6 +277,10 @@ export function dailyHistory(limit = 7): DailyHistoryItem[] {
     .all(currentLearnerId(), limit) as unknown as DailyHistoryItem[];
 }
 
+/**
+ * 组装今日练习、未作答题目、连续天数、历史与推荐重点。
+ * @returns 每日练习总览。
+ */
 export function getDailyOverview(): DailyOverview {
   const date = isoDate();
   const row = getRow(date);
@@ -276,6 +298,11 @@ export function getDailyOverview(): DailyOverview {
   };
 }
 
+/**
+ * 开始或复用今日每日练习：优先使用题库，题量不足时才调用模型生成。
+ * @param subject 可选学科过滤。
+ * @returns 练习会话、题目、已答 ID、是否复用和连续天数。
+ */
 export async function startDaily(subject?: string): Promise<StartDailyResult> {
   const date = isoDate();
   const existing = getRow(date);
@@ -315,6 +342,12 @@ export async function startDaily(subject?: string): Promise<StartDailyResult> {
   };
 }
 
+/**
+ * 提交每日练习中的一道题并实时计算进度；全部答完后标记完成。
+ * @param questionId 题目 ID。
+ * @param answer 学生答案。
+ * @returns 判分结果、完成进度和连续天数。
+ */
 export function answerDaily(questionId: string, answer: string): AnswerDailyResult {
   const date = isoDate();
   const row = getRow(date);

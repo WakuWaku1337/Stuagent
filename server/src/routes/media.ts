@@ -1,3 +1,7 @@
+/**
+ * 媒体 HTTP 路由：上传、鉴权读取与删除。
+ */
+
 import { Hono } from 'hono';
 import {
   MediaError,
@@ -11,6 +15,7 @@ import { requireAdmin } from '../auth/middleware.ts';
 
 const media = new Hono();
 
+// 媒体上传与鉴权读取。
 media.post('/upload', async (c) => {
   let body: Record<string, unknown>;
   try {
@@ -37,6 +42,7 @@ media.post('/upload', async (c) => {
   return c.json(items.length === 1 ? items[0] : { items }, 201);
 });
 
+// 管理员存储统计与清理。
 media.get('/storage', requireAdmin, async (c) => c.json(await storageStats()));
 
 media.post('/cleanup', requireAdmin, async (c) => {

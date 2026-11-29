@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证存储统计、配额和清理流程。
+ */
+
 import './lib/same-origin-fetch.ts';
 import { access, readFile, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

@@ -1,3 +1,7 @@
+/**
+ * 练习与会话：按掌握度推荐难度、生成或导入题目、记录作答、评分并提交练习。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { db } from '../store.ts';
 import { bktUpdate, DEFAULT_BKT } from './bkt.ts';
@@ -37,6 +41,11 @@ export function recommendDifficulty(knowledgePoint: string): {
   return { difficulty: '拔高', probability: percent, reason: `掌握度 ${percent}%，可以尝试拔高题` };
 }
 
+/**
+ * 按知识点和难度调用模型生成单选题，并在取消信号触发时停止后续处理。
+ * @param input 知识点、可选难度/数量/学科和取消信号。
+ * @returns 已保存到生成题库的题目。
+ */
 export async function generateQuiz(input: {
   knowledgePoint: string;
   difficulty?: string;
@@ -73,6 +82,11 @@ export async function generateQuiz(input: {
   });
 }
 
+/**
+ * 从文档切片中提取或生成题目，保存为独立题库。
+ * @param chunks 文档切片文本。
+ * @returns 新题库 ID 与题目数量。
+ */
 export async function extractBankFromDocument(chunks: { text: string }[]): Promise<{ bankId: string; count: number }> {
   if (chunks.length === 0) throw new Error('文档没有可用切片');
   const content = chunks
@@ -99,6 +113,11 @@ export async function extractBankFromDocument(chunks: { text: string }[]): Promi
   return { bankId, count: items.length };
 }
 
+/**
+ * 创建练习或模拟考试会话，并把题目 ID 快照写入会话。
+ * @param input 会话类型、标题、学科、时长和题目列表。
+ * @returns 新 session_id。
+ */
 export function startSession(input: {
   type: 'practice' | 'mock';
   title?: string;
@@ -124,6 +143,11 @@ export function startSession(input: {
   return sessionId;
 }
 
+/**
+ * 读取当前学习者会话中的题目 ID 快照。
+ * @param sessionId 会话 ID。
+ * @returns 题目 ID 数组；无权限或 JSON 损坏时返回空数组。
+ */
 export function sessionQuestionIds(sessionId: string): string[] {
   const row = db
     .prepare('SELECT question_ids FROM quiz_sessions WHERE session_id = ? AND learner_id = ?')
@@ -138,6 +162,11 @@ export function sessionQuestionIds(sessionId: string): string[] {
   }
 }
 
+/**
+ * 读取会话详情并附带不含答案的公开题目。
+ * @param sessionId 会话 ID。
+ * @returns 会话信息；不存在或不属于当前账号时返回 undefined。
+ */
 export function sessionInfo(sessionId: string) {
   const row = db
     .prepare('SELECT * FROM quiz_sessions WHERE session_id = ? AND learner_id = ?')
@@ -161,6 +190,12 @@ export function sessionInfo(sessionId: string) {
   return { ...row, questions: questions.map(publicQuestion) };
 }
 
+/**
+ * 根据一次作答更新 BKT 掌握概率和对错计数。
+ * @param knowledgePoint 知识点。
+ * @param correct 是否答对。
+ * @returns 更新后的掌握概率。
+ */
 export function updateMastery(knowledgePoint: string, correct: boolean): number {
   const row = getMastery(currentLearnerId(), knowledgePoint);
   const prior = row?.probability ?? DEFAULT_BKT.pL0;
@@ -187,6 +222,13 @@ export interface GradeResult {
   wrong_record_id?: string;
 }
 
+/**
+ * 校验会话和题目归属，记录答案，更新掌握度，答错时写入错题本。
+ * @param sessionId 会话 ID。
+ * @param questionId 题目 ID。
+ * @param studentAnswer 学生答案。
+ * @returns 判分结果、正确答案、解析、掌握度和可选错题记录 ID。
+ */
 export function answerQuestion(
   sessionId: string,
   questionId: string,
@@ -236,6 +278,12 @@ export function answerQuestion(
   };
 }
 
+/**
+ * 批量作答并结束会话；重复交卷会被拒绝，分数按题目总数计算。
+ * @param sessionId 会话 ID。
+ * @param answers 题目与答案列表。
+ * @returns 会话总分、答对数、百分制成绩和逐题结果。
+ */
 export function submitSession(
   sessionId: string,
   answers: { question_id: string; answer: string }[],
@@ -261,6 +309,11 @@ export function submitSession(
   return { session_id: sessionId, total: info.total, correct, score, results };
 }
 
+/**
+ * 列出当前学习者的练习/考试会话。
+ * @param limit 最大条数。
+ * @returns 按开始时间倒序的会话摘要。
+ */
 export function listSessions(limit = 20) {
   return db
     .prepare(

@@ -1,3 +1,7 @@
+/**
+ * 认证 HTTP 路由：注册、登录、登出、当前用户、改密和会话管理。
+ */
+
 import { Hono, type Context } from 'hono';
 import {
   AuthError,
@@ -43,6 +47,7 @@ function errorResponse(c: Context, error: unknown) {
   return c.json({ code: 'AUTH_ERROR', error: message, message }, 500);
 }
 
+// 登录页公开状态与首次初始化。
 auth.get('/bootstrap', (c) =>
   c.json({
     authEnabled: authEnabled(),
@@ -53,6 +58,7 @@ auth.get('/bootstrap', (c) =>
   }),
 );
 
+// 注册、登录与登出。
 auth.post('/register', async (c) => {
   if (!authEnabled()) return c.json({ code: 'AUTH_DISABLED', error: '认证已关闭' }, 400);
   const ip = requestIp(c);
@@ -201,6 +207,7 @@ auth.post('/logout', (c) => {
   return c.json({ ok: true });
 });
 
+// 当前账号、改密与会话管理。
 auth.get('/me', (c) => {
   if (!authEnabled()) return c.json({ authEnabled: false, user: null });
   const current = currentSession(c);

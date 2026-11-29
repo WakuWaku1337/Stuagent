@@ -7,7 +7,7 @@ import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { chat, dropConversationSessions, type ChatEvent, type ChatHistoryItem, type ChatImage } from '../pi.ts';
 import { checkInput, filterOutput, redactPII, StreamRedactor } from '../security/guard.ts';
-import type { Citation } from '../rag/service.ts';
+import { publicCitation, type Citation } from '../rag/service.ts';
 import { AGENTS, isAgentId, type AgentId } from '../agents/roles.ts';
 import { routeMessage } from '../agents/router.ts';
 import {
@@ -36,10 +36,11 @@ import { ChatBusyError, chatGate } from './gate.ts';
 import { generateVisualization, shouldAutoVisualize } from '../learning/visualize-engine.ts';
 import { getUnifiedVisualization, type UnifiedVisualization } from '../learning/visualize.ts';
 import { modelOrDefault, modelSupportsVision } from '../settings/providers.ts';
-import { getSettings } from '../settings/store.ts';
+import { getAccountSettings } from '../settings/store.ts';
+import { UserModelError } from '../settings/errors.ts';
 import { profileContext } from '../learning/memory.ts';
 import { currentLearnerId } from '../learning/context.ts';
-import { getAnswerCache, putAnswerCache } from './answer-cache.ts';
+import { documentVersionSet, getAnswerCache, putAnswerCache } from './answer-cache.ts';
 import { HISTORY_ITEM_MAX_CHARS, historyReplayLimit } from '../config.ts';
 import { enterTrace, currentTraceId, newTraceId, traceLog } from '../trace.ts';
 import {
@@ -69,7 +70,7 @@ export interface ChatBody {
 function mergeCitations(target: Citation[], incoming: Citation[] | undefined): void {
   if (!incoming?.length) return;
   for (const citation of incoming) {
-    if (!target.some((existing) => existing.chunk_id === citation.chunk_id)) target.push(citation);
+    if (!target.some((existing) => existing.chunk_id === citation.chunk_id)) target.push(publicCitation(citation));
   }
 }
 
@@ -144,6 +145,7 @@ function answerCacheKey(input: {
         input.message,
         historyText,
         profileContext(),
+        documentVersionSet(),
       ].join('\0'),
     )
     .digest('hex');
@@ -252,7 +254,7 @@ async function handleContinuation(
     continue: !regenerate,
     regenerate,
   });
-  const settings = getSettings();
+  const settings = getAccountSettings();
   const vision = modelSupportsVision(modelOrDefault(settings.provider, settings.model));
   const reasoning =
     body.reasoning === 'low' || body.reasoning === 'medium' || body.reasoning === 'high'
@@ -351,8 +353,9 @@ async function handleContinuation(
               return;
             }
             if (event.type === 'citations') {
-              mergeCitations(citations, event.citations);
-              emit(event.type, event);
+              const publicCitations = (event.citations ?? []).map(publicCitation);
+              mergeCitations(citations, publicCitations);
+              emit(event.type, { ...event, citations: publicCitations });
               return;
             }
             if (event.type === 'done') {
@@ -411,6 +414,9 @@ async function handleContinuation(
   } catch (e) {
     if (e instanceof ConversationBusyError) return conversationBusyResponse(c);
     if (e instanceof ChatBusyError) return chatBusyResponse(c, e);
+    if (e instanceof UserModelError) {
+      return c.json({ error: e.message, code: e.code, trace_id: traceId }, e.status as 400);
+    }
     return c.json({ error: e instanceof Error ? e.message : String(e), trace_id: traceId }, 502);
   }
 }
@@ -527,7 +533,7 @@ export async function handleChat(
     regenerate: Boolean(body.regenerate),
   });
 
-  const settings = getSettings();
+  const settings = getAccountSettings();
   const vision = modelSupportsVision(modelOrDefault(settings.provider, settings.model));
 
   let mediaRows: MediaRow[] = [];
@@ -811,8 +817,9 @@ export async function handleChat(
               return;
             }
             if (event.type === 'citations') {
-              mergeCitations(citations, event.citations);
-              emit(event.type, event);
+              const publicCitations = (event.citations ?? []).map(publicCitation);
+              mergeCitations(citations, publicCitations);
+              emit(event.type, { ...event, citations: publicCitations });
               return;
             }
             if (event.type === 'done') {
@@ -911,6 +918,9 @@ export async function handleChat(
     settleIdempotency();
     if (e instanceof ConversationBusyError) return conversationBusyResponse(c);
     if (e instanceof ChatBusyError) return chatBusyResponse(c, e);
+    if (e instanceof UserModelError) {
+      return c.json({ error: e.message, code: e.code, trace_id: traceId }, e.status as 400);
+    }
     const messageText = e instanceof Error ? e.message : String(e);
     return c.json({ error: messageText, message: messageText, trace_id: traceId }, 502);
   }

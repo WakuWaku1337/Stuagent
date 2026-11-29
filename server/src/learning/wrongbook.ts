@@ -1,3 +1,7 @@
+/**
+ * 错题本：保存错题快照，使用 SM-2 安排复习，并提供列表、删除与到期统计。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { db } from '../store.ts';
 import { currentLearnerId } from './context.ts';
@@ -16,6 +20,11 @@ export interface WrongRow {
   last_review: number | null;
 }
 
+/**
+ * 记录错题；同一学习者同一题目只保留一条，重复答错会刷新最近错误信息。
+ * @param input 学习者、题目、快照、学生答案和错因。
+ * @returns 新建或更新后的错题记录。
+ */
 export function addWrongRecord(input: {
   learnerId: string;
   questionId: string;
@@ -53,6 +62,12 @@ export function addWrongRecord(input: {
   return db.prepare('SELECT * FROM wrong_records WHERE record_id = ?').get(recordId) as unknown as WrongRow;
 }
 
+/**
+ * 列出错题，可选只返回已到复习时间的记录。
+ * @param learnerId 学习者 ID。
+ * @param dueOnly 是否只取 next_review 已到期的记录。
+ * @returns 错题记录列表。
+ */
 export function listWrongRecords(learnerId: string, dueOnly = false): WrongRow[] {
   const now = Date.now();
   const sql = dueOnly
@@ -87,10 +102,19 @@ export function reviewWrongRecord(id: string, quality: number): WrongRow {
     .get(id, currentLearnerId()) as unknown as WrongRow;
 }
 
+/**
+ * 删除当前学习者的指定错题记录。
+ * @param id 错题记录 ID。
+ */
 export function deleteWrongRecord(id: string): void {
   db.prepare('DELETE FROM wrong_records WHERE record_id = ? AND learner_id = ?').run(id, currentLearnerId());
 }
 
+/**
+ * 统计当前已到复习时间的错题数量。
+ * @param learnerId 学习者 ID。
+ * @returns 到期错题数。
+ */
 export function dueCount(learnerId: string): number {
   const row = db
     .prepare('SELECT COUNT(*) AS n FROM wrong_records WHERE learner_id = ? AND next_review <= ?')

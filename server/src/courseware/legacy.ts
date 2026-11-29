@@ -1,3 +1,7 @@
+/**
+ * 旧版课件兼容层：读取和删除历史 HTML 课件记录。
+ */
+
 import { unlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +23,10 @@ export interface LegacyCourseware {
   created_at: number;
 }
 
+/**
+ * 列出当前学习者的旧版课件。
+ * @returns 课件摘要。
+ */
 export function listLegacyCourseware(): LegacyCourseware[] {
   return db
     .prepare(
@@ -27,12 +35,22 @@ export function listLegacyCourseware(): LegacyCourseware[] {
     .all(currentLearnerId()) as unknown as LegacyCourseware[];
 }
 
+/**
+ * 读取旧版课件 HTML。
+ * @param id 课件 ID。
+ * @returns 课件或 undefined。
+ */
 export function getLegacyCourseware(id: string): (LegacyCourseware & { html: string }) | undefined {
   return db
     .prepare('SELECT * FROM courseware WHERE courseware_id = ? AND learner_id = ?')
     .get(id, currentLearnerId()) as unknown as (LegacyCourseware & { html: string }) | undefined;
 }
 
+/**
+ * 删除旧版课件。
+ * @param id 课件 ID。
+ * @returns 是否删除成功。
+ */
 export function deleteLegacyCourseware(id: string): boolean {
   const changes = db
     .prepare('DELETE FROM courseware WHERE courseware_id = ? AND learner_id = ?')

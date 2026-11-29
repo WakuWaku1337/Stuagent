@@ -1,3 +1,5 @@
+<!-- 登录页面：账号密码登录、初始化提示和错误反馈。 -->
+
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -16,6 +18,9 @@ function redirectTarget(): string {
   return raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
 }
 
+/**
+ * 提交登录并处理初始化/注册关闭等状态提示。
+ */
 async function submit(): Promise<void> {
   message.value = '';
   if (!form.username.trim() || !form.password) {

@@ -29,8 +29,15 @@
     "asr:model": "npm run asr:model --workspace server",
     "backup": "npm run backup --workspace server",
     "auth:admin-check": "npm run auth:admin-check --workspace server",
+    "check:account-model": "npm run check:account-model --workspace server",
+    "check:user-model": "npm run check:user-model --workspace server",
+    "check:user-model:http": "npm run check:user-model:http --workspace server",
     "bench:s23": "npm run bench:s23 --workspace server",
-    "migrate:viz": "npm run migrate:viz --workspace server"
+    "migrate:viz": "npm run migrate:viz --workspace server",
+    "migrate:account-model": "npm run migrate:account-model --workspace server",
+    "check:governance": "node --import jiti/register server/scripts/check-governance.ts",
+    "migrate:governance": "node --import jiti/register server/scripts/migrate-governance.ts",
+    "reindex:governance": "node --import jiti/register server/scripts/reindex-governance.ts"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

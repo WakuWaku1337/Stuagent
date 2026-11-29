@@ -1,3 +1,7 @@
+/**
+ * 评测脚本：对 RAG 测试集计算召回、排序和引用质量指标。
+ */
+
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

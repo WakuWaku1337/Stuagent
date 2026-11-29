@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证输入拦截、PII 脱敏和输出过滤。
+ */
+
 import { checkInput, filterOutput, redactPII, StreamRedactor } from '../src/security/guard.ts';
 
 let failures = 0;

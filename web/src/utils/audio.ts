@@ -1,3 +1,7 @@
+/**
+ * 浏览器音频工具：把录音重采样并编码为 16kHz 单声道 WAV。
+ */
+
 function writeAscii(view: DataView, offset: number, text: string): void {
   for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
 }

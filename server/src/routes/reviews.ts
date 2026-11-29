@@ -1,3 +1,7 @@
+/**
+ * 考试复盘 HTTP 路由：试卷识别、保存、分析和比较。
+ */
+
 import { Hono } from 'hono';
 import {
   analyzeExam,
@@ -12,10 +16,12 @@ import { parseDocx, parsePdf } from '../documents/parsers.ts';
 
 const reviews = new Hono();
 
+// 跨试卷趋势比较。
 reviews.get('/compare', (c) => c.json(compareExams(c.req.query('subject'))));
 
 reviews.get('/', (c) => c.json({ exams: listExamSummaries() }));
 
+// 试卷识别、详情与复盘分析。
 reviews.post('/recognize', async (c) => {
   const contentType = c.req.header('content-type') ?? '';
   try {

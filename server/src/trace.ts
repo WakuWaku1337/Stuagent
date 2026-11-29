@@ -1,3 +1,7 @@
+/**
+ * 请求追踪：生成和传播 trace id，并按开关输出结构化日志。
+ */
+
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { TRACE_LOG } from './config.ts';
@@ -5,15 +9,28 @@ import { filterOutput } from './security/guard.ts';
 
 const storage = new AsyncLocalStorage<string>();
 
+/**
+ * 生成新的请求 trace id。
+ * @returns UUID。
+ */
 export function newTraceId(): string {
   return randomUUID();
 }
 
+/**
+ * 把 trace id 写入当前异步上下文并返回。
+ * @param traceId 请求 ID。
+ * @returns 同一 trace id。
+ */
 export function enterTrace(traceId: string): string {
   storage.enterWith(traceId);
   return traceId;
 }
 
+/**
+ * 读取当前异步上下文的 trace id。
+ * @returns trace id；未设置时为空串。
+ */
 export function currentTraceId(): string {
   return storage.getStore() ?? '';
 }

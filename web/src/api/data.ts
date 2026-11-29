@@ -1,3 +1,7 @@
+/**
+ * 前端数据访问聚合：主题、错题、掌握度、题库和媒体等通用请求。
+ */
+
 import type { HealthResponse } from './http';
 
 export interface ModelInfo {
@@ -289,6 +293,9 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+/**
+ * 通用数据访问聚合对象：集中封装文档、OCR、学习、设置、任务等 REST 请求。
+ */
 export const api = {
   health: () => request<HealthResponse>('/health'),
   model: () => request<ModelInfo>('/api/model'),

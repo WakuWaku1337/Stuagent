@@ -1,3 +1,5 @@
+<!-- 隐私政策静态页面。 -->
+
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
 

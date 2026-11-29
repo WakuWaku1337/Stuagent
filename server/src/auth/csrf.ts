@@ -1,3 +1,7 @@
+/**
+ * 基于 Cookie 会话的 CSRF 防护：校验写请求来源，并放行明确的同源或白名单请求。
+ */
+
 import type { Context, MiddlewareHandler } from 'hono';
 import { CSRF_ALLOWED_ORIGINS, CSRF_ENABLED } from '../config.ts';
 
@@ -41,6 +45,11 @@ function trustedOrigin(c: Context, value: string): boolean {
   return Boolean(host && host === requestHost(c));
 }
 
+/**
+ * CSRF 中间件：非安全方法必须带可信 Origin/Referer；无来源的写请求仅放行 CLI 认证入口。
+ * @param c Hono 上下文。
+ * @param next 后续处理函数。
+ */
 export const csrfGuard: MiddlewareHandler = async (c, next) => {
   if (!CSRF_ENABLED || SAFE_METHODS.has(c.req.method)) return next();
 

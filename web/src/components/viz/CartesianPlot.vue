@@ -1,3 +1,5 @@
+<!-- 笛卡尔图渲染组件：绘制函数曲线、区域、特征点、坐标轴及交互提示。 -->
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import type { Visualization } from '../../api/visualize';
@@ -128,11 +130,18 @@ function reset() {
   render();
 }
 
+/**
+ * 触发响应式模型重新求值；实际 SVG 由 computed 模板读取。
+ */
 function render() {
   // computed 依赖 params/hidden/width；这里触发一次响应式读取即可。
   void renderModel.value;
 }
 
+/**
+ * 把当前 SVG 序列化并转为 PNG Data URL，供下载或视觉回归。
+ * @returns Data URL；无图时返回 null。
+ */
 async function screenshot(): Promise<string | null> {
   const svg = host.value?.querySelector('svg') as SVGSVGElement | null;
   if (!svg) return null;

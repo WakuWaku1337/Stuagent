@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：汇总验证多用户固定密钥、隔离、缓存和并发行为。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

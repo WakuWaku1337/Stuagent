@@ -1,3 +1,7 @@
+/**
+ * 账号与会话核心服务：用户注册、scrypt 密码校验、会话令牌、登录限流、账号状态与审计事件。
+ */
+
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import { db } from '../store.ts';
 import { BOOTSTRAP_LOCAL_ONLY } from '../config.ts';
@@ -39,6 +43,9 @@ interface SessionRow {
   revoked_at: number | null;
 }
 
+/**
+ * 账号业务失败的统一异常，携带 HTTP 状态码与稳定错误码。
+ */
 export class AuthError extends Error {
   status: number;
   code: string;
@@ -68,6 +75,11 @@ function scryptAsync(password: string, salt: Buffer, keylen: number, options: Sc
   });
 }
 
+/**
+ * 用随机盐和 scrypt 生成自描述密码哈希；格式中保留参数，便于将来平滑调整强度。
+ * @param password 明文密码。
+ * @returns 可直接持久化的 `scrypt$N$r$p$salt$hash` 字符串。
+ */
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   const key = await scryptAsync(password, salt, 32, {
@@ -79,6 +91,12 @@ export async function hashPassword(password: string): Promise<string> {
   return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('base64url')}$${key.toString('base64url')}`;
 }
 
+/**
+ * 按哈希中记录的 scrypt 参数重新计算并做恒定时间比较。
+ * @param password 待验证明文。
+ * @param stored 数据库中的密码哈希。
+ * @returns 格式合法且密码匹配时为 true。
+ */
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.split('$');
   if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
@@ -149,6 +167,11 @@ export function findUserByUsername(username: string): UserRow | undefined {
     | undefined;
 }
 
+/**
+ * 规范化并校验注册字段：用户名长度/字符集、密码长度、联系方式长度和展示名。
+ * @param input 原始注册字段。
+ * @returns 去空格后的合法字段；不合法时抛 AuthError。
+ */
 export function validateRegistrationInput(input: {
   username?: string;
   password?: string;
@@ -196,6 +219,11 @@ function ensureLearnerRow(user: AuthUser): void {
   }
 }
 
+/**
+ * 创建账号并初始化对应的学习者记录；用户名冲突由数据库唯一约束兜底。
+ * @param input 账号、密码、联系方式、角色和可选的固定 user_id。
+ * @returns 新建的公开用户对象（不含密码哈希）。
+ */
 export async function createUser(input: {
   username: string;
   password: string;
@@ -251,6 +279,12 @@ export async function createUser(input: {
   return user;
 }
 
+/**
+ * 仅在系统尚无用户且 bootstrap 条件满足时创建首个管理员。
+ * @param input 管理员账号信息。
+ * @returns 新建管理员。
+ * @throws {AuthError} 已初始化、开关未开启或来源不符合要求时拒绝。
+ */
 export async function bootstrapAdmin(input: {
   username: string;
   password: string;
@@ -268,10 +302,20 @@ function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/**
+ * 根据是否 HTTPS 选择带 `__Host-` 前缀的会话 Cookie 名。
+ * @param secure 当前请求是否使用安全 Cookie。
+ * @returns 会话 Cookie 名称。
+ */
 export function cookieName(secure: boolean): string {
   return secure ? '__Host-edu_session' : 'edu_session';
 }
 
+/**
+ * 从头字符串中提取会话 Cookie，不做签名或过期校验。
+ * @param cookieHeader 原始 Cookie 请求头。
+ * @returns 会话令牌；不存在时返回 null。
+ */
 export function parseCookieToken(cookieHeader: string | null): string | null {
   if (!cookieHeader) return null;
   const cookies = cookieHeader.split(';');
@@ -286,6 +330,12 @@ export function parseCookieToken(cookieHeader: string | null): string | null {
   return null;
 }
 
+/**
+ * 创建随机会话令牌，仅把令牌哈希写入数据库，并返回给调用方写入 Cookie。
+ * @param userId 会话所属用户。
+ * @param options 登录来源 IP 与 User-Agent，用于会话列表展示。
+ * @returns 明文 token、session_id 和绝对过期时间。
+ */
 export function createSession(
   userId: string,
   options: { ip?: string | null; userAgent?: string | null } = {},
@@ -317,6 +367,11 @@ export function createSession(
   return { token, sessionId, expiresAt };
 }
 
+/**
+ * 校验令牌哈希、会话撤销状态、过期时间和账号状态，并更新最近活跃时间。
+ * @param token Cookie 中的明文会话令牌。
+ * @returns 当前用户及 session_id；任一项失效时返回 null。
+ */
 export function sessionUser(token: string | null): (AuthUser & { session_id: string }) | null {
   if (!token) return null;
   const timestamp = now();
@@ -341,6 +396,12 @@ export function sessionUser(token: string | null): (AuthUser & { session_id: str
   return { ...userFromRow(row), session_id: row.session_id };
 }
 
+/**
+ * 撤销指定用户的一个会话。
+ * @param sessionId 目标会话。
+ * @param userId 会话所有者，防止跨账号撤销。
+ * @returns 确实撤销了记录时为 true。
+ */
 export function revokeSession(sessionId: string, userId: string): boolean {
   const result = db
     .prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ? AND user_id = ? AND revoked_at IS NULL')
@@ -348,6 +409,11 @@ export function revokeSession(sessionId: string, userId: string): boolean {
   return Number(result.changes) > 0;
 }
 
+/**
+ * 撤销用户的全部有效会话，可选择保留当前会话。
+ * @param userId 目标用户。
+ * @param exceptSessionId 需要保留的当前 session_id。
+ */
 export function revokeAllSessions(userId: string, exceptSessionId?: string): void {
   if (exceptSessionId) {
     db.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND session_id <> ? AND revoked_at IS NULL').run(
@@ -360,6 +426,12 @@ export function revokeAllSessions(userId: string, exceptSessionId?: string): voi
   }
 }
 
+/**
+ * 列出用户的有效会话，并标记哪一条对应当前 Cookie。
+ * @param userId 目标用户。
+ * @param currentToken 当前请求令牌，用于计算 current 字段。
+ * @returns 按最近活跃时间排序的会话视图。
+ */
 export function listSessions(userId: string, currentToken: string | null): {
   session_id: string;
   created_at: number;
@@ -388,6 +460,14 @@ export function listSessions(userId: string, currentToken: string | null): {
   }));
 }
 
+/**
+ * 写入认证审计事件；审计失败不应阻断主认证流程，但由调用方决定是否捕获。
+ * @param userId 关联用户，匿名尝试可为 null。
+ * @param type 事件类型（login/register/reset 等）。
+ * @param result 结果标识（success/denied 等）。
+ * @param detail 可序列化的补充信息。
+ * @param options 来源 IP 与 User-Agent。
+ */
 export function recordAuthEvent(
   userId: string | null,
   type: string,
@@ -445,12 +525,21 @@ export function loginAttemptKey(ip: string, username: string): string {
   return `${ip}|${normalizeUsername(username)}`;
 }
 
+/**
+ * 查询登录失败冷却剩余时间。
+ * @param key 由 IP 与规范化用户名组成的限流键。
+ * @returns 剩余毫秒数；未锁定返回 0。
+ */
 export function loginLockedFor(key: string): number {
   const attempt = loginAttempts.get(key);
   if (!attempt || attempt.lockedUntil <= now()) return 0;
   return attempt.lockedUntil - now();
 }
 
+/**
+ * 累计登录失败次数，达到阈值后设置冷却窗口。
+ * @param key IP+用户名限流键。
+ */
 export function noteLoginFailure(key: string): void {
   const timestamp = now();
   const windowMs = Number(process.env.LOGIN_WINDOW_MIN ?? 15) * 60_000;
@@ -469,10 +558,19 @@ export function noteLoginFailure(key: string): void {
   }
 }
 
+/**
+ * 登录成功后清除该 IP+用户名的失败记录。
+ * @param key 限流键。
+ */
 export function clearLoginFailures(key: string): void {
   loginAttempts.delete(key);
 }
 
+/**
+ * 按来源 IP 限制短时间内的注册尝试。
+ * @param ip 请求来源 IP。
+ * @returns 是否限流及建议重试秒数。
+ */
 export function registrationRateLimited(ip: string): { limited: boolean; retryAfterSec: number } {
   const timestamp = now();
   const windowMs = 60 * 60_000;
@@ -493,6 +591,12 @@ export function markLastLogin(userId: string): void {
   );
 }
 
+/**
+ * 写入新密码哈希，可选强制下次改密并撤销其他会话。
+ * @param userId 目标用户。
+ * @param passwordHash 已计算好的哈希。
+ * @param options mustChange 与 revokeOthers 控制后续安全策略。
+ */
 export function setUserPassword(userId: string, passwordHash: string, options: { mustChange?: boolean; revokeOthers?: boolean } = {}): void {
   db.prepare('UPDATE users SET password_hash = ?, must_change_password = ?, failed_count = 0, locked_until = NULL, updated_at = ? WHERE user_id = ?').run(
     passwordHash,
@@ -503,6 +607,13 @@ export function setUserPassword(userId: string, passwordHash: string, options: {
   if (options.revokeOthers) revokeAllSessions(userId);
 }
 
+/**
+ * 在验证当前密码后修改密码，保留当前会话并撤销其他会话。
+ * @param userId 当前用户。
+ * @param currentSessionId 当前会话 ID。
+ * @param currentPassword 当前明文密码。
+ * @param nextPassword 新明文密码。
+ */
 export async function changePassword(userId: string, currentSessionId: string, currentPassword: string, nextPassword: string): Promise<void> {
   const row = db.prepare('SELECT password_hash FROM users WHERE user_id = ?').get(userId) as unknown as { password_hash: string } | undefined;
   if (!row || !(await verifyPassword(currentPassword, row.password_hash))) {
@@ -516,6 +627,12 @@ export async function changePassword(userId: string, currentSessionId: string, c
   recordAuthEvent(userId, 'password_changed', 'success');
 }
 
+/**
+ * 更新账号状态、角色或联系方式；最后一名管理员保护由调用方在管理路由中校验。
+ * @param userId 目标用户。
+ * @param patch 需要修改的字段。
+ * @returns 更新后的公开用户对象。
+ */
 export function updateUser(
   userId: string,
   patch: { status?: UserStatus; role?: UserRole; displayName?: string | null; phone?: string | null; email?: string | null },
@@ -552,6 +669,12 @@ export function updateUser(
   return findUserById(userId)!;
 }
 
+/**
+ * 生成或采用指定新密码，写入哈希并要求下次登录改密；同时撤销旧会话。
+ * @param userId 目标用户。
+ * @param password 可选的新明文密码。
+ * @returns 最终生效的新密码，供管理员一次性告知用户。
+ */
 export async function resetUserPassword(userId: string, password?: string): Promise<string> {
   const user = findUserById(userId);
   if (!user) throw new AuthError(404, 'USER_NOT_FOUND', '账号不存在');
@@ -565,6 +688,10 @@ export async function resetUserPassword(userId: string, password?: string): Prom
   return temp;
 }
 
+/**
+ * 列出账号及其有效会话数量，仅用于管理员页面。
+ * @returns 公开用户字段和 session_count。
+ */
 export function listUsers(): (AuthUser & { session_count: number })[] {
   const rows = db
     .prepare(

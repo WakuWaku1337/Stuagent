@@ -1,3 +1,5 @@
+<!-- 消息内嵌可视化：按消息状态加载、展示并缓存可视化结果。 -->
+
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue';
 import VizRenderer from './VizRenderer.vue';
@@ -11,6 +13,10 @@ const props = defineProps<{
 const loaded = ref<Visualization | null>(props.visualization ?? null);
 const failed = ref(false);
 
+/**
+ * 按 ID 加载内嵌可视化，失败时展示“已删除”提示。
+ * @param id 可视化 ID。
+ */
 async function load(id: string) {
   try {
     const data = await fetchVisualization(id);

@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证可视化生成、校验和持久化。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

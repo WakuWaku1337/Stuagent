@@ -1,3 +1,7 @@
+/**
+ * 文档 HTTP 路由：上传、列表、详情、重解析、OCR 复核与删除。
+ */
+
 import { Hono, type Context } from 'hono';
 import { readFile } from 'node:fs/promises';
 import { deleteDocument, getDocument, listDocuments } from '../store.ts';
@@ -21,14 +25,22 @@ import { deleteBySource } from '../rag/milvus.ts';
 import { indexDocument } from '../rag/service.ts';
 import { invalidateRagCache } from '../rag/cache.ts';
 import { invalidateAnswerCache } from '../chat/answer-cache.ts';
+import { enqueue } from '../tasks/queue.ts';
 import { MAX_BATCH_BYTES, MAX_BATCH_FILES } from '../documents/limits.ts';
 
 const documents = new Hono();
 
-function triggerIndex(documentId: string) {
-  indexDocument(documentId).catch((e) => {
+async function triggerIndex(documentId: string) {
+  const doc = getDocument(documentId);
+  if (!doc) return;
+  // 新上传文档先进入治理草稿；管理员发布后才允许建向量。
+  if (doc.governance_status && doc.governance_status !== 'published') return;
+  try {
+    await indexDocument(documentId);
+    enqueue('governance', { document_id: documentId });
+  } catch (e) {
     console.error(`[index] ${documentId} 失败:`, e instanceof Error ? e.message : e);
-  });
+  }
 }
 
 async function handleUpload(c: Context) {
@@ -60,6 +72,15 @@ async function handleUpload(c: Context) {
 
   const subject = typeof body.subject === 'string' ? body.subject : undefined;
   const tags = typeof body.tags === 'string' ? body.tags : undefined;
+  const edition = typeof body.edition === 'string' ? body.edition.trim() || undefined : undefined;
+  const publisher = typeof body.publisher === 'string' ? body.publisher.trim() || undefined : undefined;
+  const authorityTier = typeof body.authority_tier === 'string' || typeof body.authority_tier === 'number'
+    ? Number(body.authority_tier)
+    : undefined;
+  const version = typeof body.version === 'string' || typeof body.version === 'number'
+    ? Number(body.version)
+    : undefined;
+  const supersedes = typeof body.supersedes === 'string' ? body.supersedes.trim() || undefined : undefined;
   let paths: string[] = [];
   if (typeof body.paths === 'string') {
     try {
@@ -76,7 +97,16 @@ async function handleUpload(c: Context) {
   for (const [index, file] of files.entries()) {
     const sourcePath = normalizeSourcePath(paths[index], file.name);
     try {
-      results.push(await ingestFile(file, { subject, tags, sourcePath }));
+      results.push(await ingestFile(file, {
+        subject,
+        tags,
+        sourcePath,
+        edition,
+        publisher,
+        authorityTier: Number.isFinite(authorityTier) ? authorityTier : undefined,
+        version: Number.isFinite(version) ? version : undefined,
+        supersedes,
+      }));
     } catch (e) {
       if (e instanceof DocumentError) {
         results.push({
@@ -111,9 +141,11 @@ async function handleUpload(c: Context) {
   return c.json({ results }, 207);
 }
 
+// 单文件与批量上传共用同一个处理函数。
 documents.post('/', handleUpload);
 documents.post('/batch', handleUpload);
 
+// 文档列表、详情与 OCR 任务视图。
 documents.get('/', (c) => {
   const docs = listDocuments().map(({ hash: _hash, ...rest }) => rest);
   return c.json({ documents: docs });
@@ -149,6 +181,7 @@ documents.get('/:id/ocr/pages/:page/image', async (c) => {
   }
 });
 
+// OCR 页面人工修订与整卷确认。
 documents.put('/:id/ocr/pages/:page', async (c) => {
   const id = c.req.param('id');
   const page = Number(c.req.param('page'));
@@ -205,6 +238,7 @@ documents.delete('/:id', async (c) => {
   return c.json({ deleted: id });
 });
 
+// 重新向量索引或重新解析文档。
 documents.post('/:id/index', async (c) => {
   const id = c.req.param('id');
   if (!documentDetail(id)) return c.json({ code: 'DOCUMENT_NOT_FOUND', message: '文档不存在' }, 404);

@@ -1,3 +1,7 @@
+/**
+ * 存储配额：统计可回收数据量、生成配额摘要并阻止超限写入。
+ */
+
 import { db } from '../store.ts';
 
 export type QuotaStatus = 'unlimited' | 'ok' | 'warning' | 'critical' | 'exceeded';
@@ -31,6 +35,10 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * 读取媒体/文档/总存储上限和清理策略。
+ * @returns 规范化后的配额配置。
+ */
 export function storageLimits(): StorageLimits {
   return {
     quotaMb: clamp(Math.round(envNumber('STORAGE_QUOTA_MB', 1024)), 0, 1_000_000),
@@ -41,6 +49,10 @@ export function storageLimits(): StorageLimits {
   };
 }
 
+/**
+ * 统计数据库登记的媒体与文档占用。
+ * @returns 分类字节数和总量。
+ */
 export function trackedStorageBytes(): { media: number; documents: number; total: number } {
   const media = (
     db.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM media').get() as { n: number }
@@ -60,6 +72,10 @@ function describeBytes(bytes: number): string {
   return `${toMb(bytes)}MB`;
 }
 
+/**
+ * 生成前端存储页使用的配额摘要和占用明细。
+ * @returns 配额、已用、可用和回收建议。
+ */
 export function quotaSummary(): QuotaSummary {
   const { quotaMb } = storageLimits();
   const used = trackedStorageBytes();
@@ -101,6 +117,11 @@ export function quotaSummary(): QuotaSummary {
   };
 }
 
+/**
+ * 在写入前检查新增字节是否超过总配额。
+ * @param additionalBytes 预计新增字节。
+ * @returns 是否允许及拒绝提示。
+ */
 export function checkStorageQuota(additionalBytes: number): { allowed: boolean; message: string } {
   const quota = quotaSummary();
   if (quota.limit_mb === 0) return { allowed: true, message: quota.message };

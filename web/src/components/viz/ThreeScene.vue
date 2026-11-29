@@ -1,3 +1,5 @@
+<!-- 三维场景组件：渲染立体几何、地形和生物部件场景。 -->
+
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import * as THREE from 'three';
@@ -68,6 +70,10 @@ function polygonMesh(coords: THREE.Vector3[], color: string, opacity: number): T
   );
 }
 
+/**
+ * 把立体几何点/棱/面/辅助元素转换为 Three.js 对象。
+ * @param spec 已校验场景。
+ */
 function buildGeometry(spec: Record<string, unknown>) {
   const data = geometryOf(spec);
   const byId = new Map(data.points.map((point) => [point.id, new THREE.Vector3(...point.coord)]));
@@ -118,6 +124,10 @@ function buildGeometry(spec: Record<string, unknown>) {
   }
 }
 
+/**
+ * 把生物部件转换为带标签的三维节点。
+ * @param spec 生物场景。
+ */
 function buildBiology(spec: Record<string, unknown>) {
   const parts = Array.isArray(spec.parts) ? spec.parts : [];
   for (const raw of parts) {
@@ -139,6 +149,10 @@ function buildBiology(spec: Record<string, unknown>) {
   }
 }
 
+/**
+ * 把函数曲面或地形网格转换为三维网格。
+ * @param spec 曲面场景。
+ */
 function buildSurface(spec: Record<string, unknown>) {
   const grid = spec.grid;
   let heights: number[][];
@@ -187,6 +201,9 @@ function buildSurface(spec: Record<string, unknown>) {
   content!.add(new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial({ color: '#9db4f5', transparent: true, opacity: 0.35 })));
 }
 
+/**
+ * 清空场景并按当前可视化类型重新构建。
+ */
 function rebuild() {
   if (!scene) return;
   if (content) scene.remove(content);
@@ -219,6 +236,10 @@ function reset() {
   controls.update();
 }
 
+/**
+ * 渲染一帧并导出 PNG。
+ * @returns Data URL 或 null。
+ */
 async function screenshot(): Promise<string | null> {
   if (!renderer || !scene || !camera) return null;
   renderer.render(scene, camera);

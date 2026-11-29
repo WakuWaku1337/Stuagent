@@ -1,3 +1,7 @@
+/**
+ * 试卷识别与复盘：从文本或图片识别题目，保存试卷，生成逐题分析、跨卷比较和趋势摘要。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { db } from '../store.ts';
 import { chatJson } from './llm.ts';
@@ -62,6 +66,12 @@ const RECOGNIZE_INSTRUCTION = `你是试卷识别助手。请把整卷内容结�
 {"name":"试卷名称","subject":"学科","exam_date":"YYYY-MM-DD 或空","duration":分钟数或null,"total_score":总分,"my_score":学生得分,"questions":[{"question_no":1,"question_type":"选择|填空|解答","full_score":分值,"got_score":得分,"student_answer":"学生答案","correct_answer":"正确答案","knowledge_point":"知识点","content":"题干摘要（30字内）","error_reason":"若有批注/错因则填写，否则 null"}]}
 要求：题号连续；分值、得分必须是数字；识别老师批改痕迹（勾叉、扣分、批注）；无法确定学生答案时填空字符串。`;
 
+/**
+ * 从整卷文本识别题目、分值、答案和知识点。
+ * @param text 试卷文本。
+ * @param sourceName 来源文件名。
+ * @returns 规范化后的识别结果。
+ */
 export async function recognizeFromText(text: string, sourceName?: string): Promise<RecognizedPaper> {
   const result = await chatJson<RecognizedPaper>([
     { role: 'system', content: RECOGNIZE_INSTRUCTION },
@@ -70,6 +80,12 @@ export async function recognizeFromText(text: string, sourceName?: string): Prom
   return normalizePaper(result, sourceName);
 }
 
+/**
+ * 使用视觉模型从试卷图片识别整卷结构。
+ * @param dataUrl 图片 Data URL。
+ * @param sourceName 来源文件名。
+ * @returns 规范化后的识别结果。
+ */
 export async function recognizeFromImage(dataUrl: string, sourceName?: string): Promise<RecognizedPaper> {
   const result = await chatVisionJson<RecognizedPaper>(dataUrl, RECOGNIZE_INSTRUCTION, {
     scenario: 'review',
@@ -114,6 +130,12 @@ function normalizePaper(input: RecognizedPaper, sourceName?: string): Recognized
   };
 }
 
+/**
+ * 保存试卷及其题目，并把题目写入题库供后续复习。
+ * @param paper 识别后的试卷。
+ * @param source 来源标识。
+ * @returns 新考试 ID 与题目数量。
+ */
 export function savePaper(paper: RecognizedPaper, source: string): { exam_id: string; questions: number } {
   const examId = randomUUID();
   db.prepare(
@@ -154,12 +176,21 @@ export function savePaper(paper: RecognizedPaper, source: string): { exam_id: st
   return { exam_id: examId, questions: paper.questions.length };
 }
 
+/**
+ * 列出当前学习者的历史试卷。
+ * @returns 试卷摘要列表。
+ */
 export function listExams(): ExamPaperRow[] {
   return db
     .prepare('SELECT * FROM exam_papers WHERE learner_id = ? ORDER BY COALESCE(exam_date, created_at) DESC')
     .all(currentLearnerId()) as unknown as ExamPaperRow[];
 }
 
+/**
+ * 读取试卷、逐题结果和已生成的复盘报告。
+ * @param examId 考试 ID。
+ * @returns 试卷详情或 undefined。
+ */
 export function getExam(examId: string) {
   const paper = db
     .prepare('SELECT * FROM exam_papers WHERE exam_id = ? AND learner_id = ?')
@@ -254,6 +285,11 @@ export interface AnalyzeResult {
   wrongAdded: number;
 }
 
+/**
+ * 统计错题并调用模型归类错因，生成逐题建议和整卷复盘报告。
+ * @param examId 考试 ID。
+ * @returns 分析结果与更新后的报告。
+ */
 export async function analyzeExam(examId: string): Promise<AnalyzeResult> {
   const detail = getExam(examId);
   if (!detail) throw new Error('试卷不存在');
@@ -399,6 +435,11 @@ export interface CompareResult {
   summary: string;
 }
 
+/**
+ * 按学科比较多次考试的得分率和知识点趋势。
+ * @param subject 可选学科过滤。
+ * @returns 趋势序列与变化摘要。
+ */
 export function compareExams(subject?: string): CompareResult {
   const papers = subject
     ? (db
@@ -452,6 +493,10 @@ export function compareExams(subject?: string): CompareResult {
   return { subject: subject ?? null, series, weakest, summary };
 }
 
+/**
+ * 列出可用于趋势图的考试摘要。
+ * @returns 按时间排序的考试摘要。
+ */
 export function listExamSummaries() {
   return listExams().map((p) => {
     const count = db.prepare('SELECT COUNT(*) AS n FROM exam_questions WHERE exam_id = ?').get(p.exam_id) as { n: number };

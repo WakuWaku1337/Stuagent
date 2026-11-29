@@ -29,6 +29,9 @@ const checks: { name: string; doc: string; file: string; needle: string }[] = [
   { name: 'ASR 能力', doc: '/api/asr', file: 'server/src/routes/voice.ts', needle: "voice.get('/asr'" },
   { name: 'TTS 能力', doc: '/api/tts', file: 'server/src/routes/voice.ts', needle: "voice.get('/tts'" },
   { name: '上线检查', doc: '/api/admin/system-check', file: 'server/src/routes/admin.ts', needle: "admin.get('/system-check'" },
+  { name: '治理概览', doc: '/api/governance/summary', file: 'server/src/routes/governance.ts', needle: "governance.get('/summary'" },
+  { name: '治理发布', doc: '/api/governance/documents/:id/publish', file: 'server/src/routes/governance.ts', needle: "governance.post('/documents/:id/publish'" },
+  { name: '冲突裁决', doc: '/api/governance/conflicts/:id/resolve', file: 'server/src/routes/governance.ts', needle: "governance.post('/conflicts/:id/resolve'" },
   { name: '消息历史', doc: '/api/conversations/:id/messages', file: 'server/src/routes/conversations.ts', needle: "conversations.get('/:id/messages'" },
 ];
 

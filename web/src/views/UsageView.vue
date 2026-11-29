@@ -1,3 +1,5 @@
+<!-- 用量页面：token/费用汇总、每日趋势和调用明细。 -->
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
@@ -53,6 +55,9 @@ const metricOptions = [
 
 const palette = ['#2f5bea', '#5fae8c', '#c58a3d', '#7f9cff', '#b4443c', '#69747f'];
 
+/**
+ * 按时间范围加载用量汇总、每日趋势和明细。
+ */
 async function load() {
   loading.value = true;
   errorMessage.value = '';
@@ -72,6 +77,9 @@ async function load() {
   }
 }
 
+/**
+ * 根据用量数据重建图表。
+ */
 function renderCharts() {
   if (!trendEl.value || !pieEl.value || !summary.value) return;
   trendChart ??= init(trendEl.value);
@@ -180,6 +188,10 @@ function onRangeChange() {
   void load();
 }
 
+/**
+ * 导出当前用量数据为 CSV 或 JSON。
+ * @param format 导出格式。
+ */
 function exportUsage(format: 'csv' | 'json') {
   window.open(`/api/usage/export?days=${days.value}&format=${format}`, '_blank');
 }

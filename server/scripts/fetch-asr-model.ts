@@ -1,3 +1,7 @@
+/**
+ * 运维脚本：下载并校验本地语音识别模型。
+ */
+
 import { createWriteStream } from 'node:fs';
 import { mkdir, rename, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';

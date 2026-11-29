@@ -1,3 +1,5 @@
+<!-- 聊天主页面：消息流、角色选择、图片/语音输入、流式回答、引用、续写和可视化展示。 -->
+
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -23,6 +25,7 @@ const inputRef = ref<{ focus: () => void }>();
 const cameraInput = ref<HTMLInputElement>();
 const galleryInput = ref<HTMLInputElement>();
 const visionMode = ref<'vision' | 'ocr' | 'none'>('vision');
+const modelReady = ref(true);
 const historyOpen = ref(false);
 const renameVisible = ref(false);
 const renameTarget = ref<ConversationItem | null>(null);
@@ -85,10 +88,15 @@ const {
 } = useSpeech();
 
 const canAddImages = computed(
-  () => !chat.streaming && visionMode.value !== 'none' && chat.pendingImages.length < 4,
+  () =>
+    modelReady.value &&
+    !chat.streaming &&
+    visionMode.value !== 'none' &&
+    chat.pendingImages.length < 4,
 );
 
 const imageHint = computed(() => {
+  if (!modelReady.value) return '';
   if (visionMode.value === 'none') return '当前模型不支持图片，请先在模型设置切换视觉模型。';
   if (visionMode.value === 'ocr' && chat.pendingImages.length > 0) {
     return '当前模型不直接读图，发送后先识别图片文字。';
@@ -97,7 +105,7 @@ const imageHint = computed(() => {
 });
 
 const micDisabled = computed(
-  () => !voiceSupported.value || !asrReady.value || recognizing.value || chat.streaming,
+  () => !modelReady.value || !voiceSupported.value || !asrReady.value || recognizing.value || chat.streaming,
 );
 
 const micTitle = computed(() => {
@@ -109,6 +117,7 @@ const micTitle = computed(() => {
 
 const sendDisabled = computed(
   () =>
+    !modelReady.value ||
     (!input.value.trim() && chat.pendingImages.length === 0) ||
     chat.pendingImages.some((image) => image.uploading) ||
     recording.value ||
@@ -144,6 +153,9 @@ function appendTranscript(text: string) {
   nextTick(() => inputRef.value?.focus());
 }
 
+/**
+ * 开始或停止语音输入；停止后由录音 composable 转写并追加到输入框。
+ */
 function toggleRecording() {
   if (recording.value) {
     void stopRecording();
@@ -156,6 +168,11 @@ function toggleRecording() {
   void startRecording();
 }
 
+/**
+ * 播放或停止指定回答的语音朗读。
+ * @param message 目标消息。
+ * @param index 消息索引，用作朗读状态键。
+ */
 async function toggleSpeak(message: ChatMessage, index: number) {
   const key = messageKey(message, index);
   if (speakingKey.value === key && ttsSpeaking.value) {
@@ -173,19 +190,30 @@ async function previewTts() {
 
 let stickToBottom = true;
 
+/**
+ * 在发送和流式输出时保持消息列表贴底。
+ * @param behavior 滚动行为。
+ */
 function scrollToBottom(behavior: ScrollBehavior = 'smooth') {
   nextTick(() => {
     listEl.value?.scrollTo({ top: listEl.value.scrollHeight, behavior });
   });
 }
 
+/**
+ * 检测用户是否向上滚动，决定是否继续自动贴底。
+ */
 function onThreadScroll() {
   const el = listEl.value;
   if (!el) return;
   stickToBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
 }
 
+/**
+ * 校验输入与图片上传状态后发送消息，并清空待发内容。
+ */
 async function send() {
+  if (!modelReady.value) return;
   const text = input.value;
   if ((!text.trim() && chat.pendingImages.length === 0) || chat.streaming) return;
   if (chat.pendingImages.some((image) => image.uploading)) return;
@@ -209,6 +237,10 @@ function pickGallery() {
   galleryInput.value?.click();
 }
 
+/**
+ * 处理相机/相册选择，压缩并上传图片；上传失败时提示具体原因。
+ * @param event 文件输入事件。
+ */
 async function onFilesSelected(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
@@ -218,6 +250,10 @@ async function onFilesSelected(event: Event) {
   if (errors.length > 0) ElMessage.error(errors[0]);
 }
 
+/**
+ * 切换会话并更新路由与详情状态。
+ * @param id 会话 ID。
+ */
 async function selectConversation(id: string) {
   historyOpen.value = false;
   if (!id || id === chat.conversationId || chat.streaming) return;
@@ -226,6 +262,9 @@ async function selectConversation(id: string) {
   scrollToBottom('auto');
 }
 
+/**
+ * 重置当前会话视图，进入新对话。
+ */
 function newChat() {
   if (chat.streaming) chat.stop();
   chat.reset();
@@ -234,6 +273,9 @@ function newChat() {
   nextTick(() => inputRef.value?.focus());
 }
 
+/**
+ * 加载更早的历史消息并保持滚动位置。
+ */
 async function loadOlder() {
   const el = listEl.value;
   const previousHeight = el?.scrollHeight ?? 0;
@@ -275,6 +317,10 @@ async function togglePin(item: ConversationItem) {
   }
 }
 
+/**
+ * 确认后删除会话，并在删除当前会话时回到空状态。
+ * @param item 目标会话。
+ */
 async function removeConversation(item: ConversationItem) {
   try {
     await ElMessageBox.confirm(
@@ -347,7 +393,11 @@ onMounted(async () => {
   await chat.loadConversations(chat.search);
   try {
     const model = await api.model();
-    visionMode.value = model.image_mode ?? (model.vision === false ? 'none' : 'vision');
+    const configured = model.configured ?? true;
+    modelReady.value = configured;
+    visionMode.value = configured
+      ? model.image_mode ?? (model.vision === false ? 'none' : 'vision')
+      : 'none';
   } catch {
     visionMode.value = 'vision';
   }
@@ -601,6 +651,9 @@ onMounted(async () => {
                       {{ Math.min(100, Math.round(c.score * 100)) }}%
                     </span>
                   </div>
+                  <p v-if="c.conflict_group" class="cite-conflict" :class="{ resolved: c.conflict_status === 'resolved' }">
+                    {{ c.conflict_status === 'resolved' ? '该引用存在已裁决冲突，请交叉核对' : '该引用存在未决冲突，请交叉核对' }}
+                  </p>
                   <p class="cite-snippet">{{ c.snippet }}</p>
                 </div>
               </div>
@@ -622,6 +675,13 @@ onMounted(async () => {
     </div>
 
     <div class="composer-wrap">
+      <div v-if="!modelReady" class="model-gate">
+        <div>
+          <strong>还没有可用的模型</strong>
+          <p>先在「我的模型」添加自己的 API Key 并选择模型，保存后即可开始对话。</p>
+        </div>
+        <router-link class="model-gate-link" to="/my-model">去配置</router-link>
+      </div>
       <div class="composer">
         <div class="composer-body">
           <div v-if="recording" class="voice-panel">
@@ -1202,6 +1262,21 @@ onMounted(async () => {
   font-size: 11px;
 }
 
+.cite-conflict {
+  margin-top: 4px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #fff5e6;
+  color: #9a5a14;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.cite-conflict.resolved {
+  background: #f0f4f1;
+  color: var(--muted);
+}
+
 .cite-snippet {
   margin-top: 4px;
   font-size: 12px;
@@ -1239,6 +1314,49 @@ onMounted(async () => {
 .composer-wrap {
   flex: 0 0 auto;
   padding: 10px 28px 18px;
+}
+
+.model-gate {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 1px solid #ead3b4;
+  border-radius: 12px;
+  background: var(--warning-soft);
+}
+
+.model-gate strong {
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.model-gate p {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.model-gate-link {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--warning);
+  color: #fff;
+  font-size: 11.5px;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .model-gate {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 .composer {
@@ -1445,6 +1563,11 @@ onMounted(async () => {
 .composer-row :deep(.el-button) {
   flex: none;
   height: 34px;
+}
+
+.composer-row :deep(.el-button.is-disabled) {
+  opacity: 0.55;
+  box-shadow: none;
 }
 
 .image-strip {

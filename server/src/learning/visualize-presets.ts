@@ -1,3 +1,7 @@
+/**
+ * 内置可视化模板：按题目特征匹配预置场景，并生成已校验的 VizPlan v2 文档。
+ */
+
 import type { VisualizationType } from './visualize.ts';
 import { vizKindForType } from './viz/document.ts';
 import { validateVizDocument } from '../../../shared/viz/schema.ts';
@@ -241,6 +245,12 @@ export const VIZ_PRESETS: VizPreset[] = [
   },
 ];
 
+/**
+ * 把预置模板展开为带输入文本和版本的 VizDocument v2。
+ * @param preset 预置模板。
+ * @param inputText 原题文本。
+ * @returns 已校验的 v2 文档。
+ */
 export function presetDocument(preset: VizPreset, inputText?: string): VizDocumentV2 {
   return validateVizDocument({
     schema: 'edupi.viz/v2',
@@ -253,6 +263,12 @@ export function presetDocument(preset: VizPreset, inputText?: string): VizDocume
   });
 }
 
+/**
+ * 按关键词和学科匹配最合适的预置模板。
+ * @param question 原题文本。
+ * @param subject 可选学科。
+ * @returns 匹配模板或 undefined。
+ */
 export function matchPreset(question: string, subject?: string): VizPreset | undefined {
   const text = `${question} ${subject ?? ''}`.toLowerCase();
   let best: VizPreset | undefined;
@@ -271,6 +287,11 @@ export function matchPreset(question: string, subject?: string): VizPreset | und
   return bestScore >= 2 ? best : undefined;
 }
 
+/**
+ * 按稳定 ID 查找预置模板。
+ * @param id 模板 ID。
+ * @returns 模板或 undefined。
+ */
 export function presetById(id: string): VizPreset | undefined {
   return VIZ_PRESETS.find((preset) => preset.id === id);
 }

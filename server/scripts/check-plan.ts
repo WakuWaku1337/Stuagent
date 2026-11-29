@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证学习计划生成、任务更新和归档。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +36,12 @@ try {
     dailyMinutes: 30,
     subjects: ['数学'],
   });
-  const taskCount = created.content.days.flatMap((day) => day.tasks).length;
+  const tasks = created.content.days.flatMap((day) => day.tasks);
+  const taskCount = tasks.length;
+  const budgetOk = created.content.days.every((day) => {
+    const total = day.tasks.reduce((sum, task) => sum + (task.minutes ?? 0), 0);
+    return total <= created.daily_minutes && (day.planned_minutes ?? -1) === total;
+  });
   report(
     created.days === 7 &&
       created.daily_minutes === 30 &&
@@ -41,7 +50,10 @@ try {
       created.progress === 0 &&
       created.content.days.length === 7 &&
       taskCount >= 7 &&
-      created.content.focus_points.length >= 1,
+      created.content.focus_points.length >= 1 &&
+      created.content.focus_details?.every((item) => item.subject === '数学') === true &&
+      tasks.every((task) => task.subject === '数学' && (task.minutes ?? 0) > 0) &&
+      budgetOk,
     'create plan',
     `${created.content.days.length} days, ${taskCount} tasks`,
   );

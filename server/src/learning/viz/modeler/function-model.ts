@@ -1,3 +1,7 @@
+/**
+ * 函数图像建模器：提取函数、分段、参数、区间与特征点，生成函数场景。
+ */
+
 import {
   collectVariables,
   parseExpression,
@@ -39,6 +43,11 @@ interface ParsedFunction {
   sliders: Record<string, unknown>[];
 }
 
+/**
+ * 从题目中提取 f(x)=、g(x)= 或 y= 形式的函数定义，并截断到下一个定义之前。
+ * @param question 题目文本。
+ * @returns 函数定义源列表。
+ */
 function findFunctionDefinitions(question: string): FunctionDefinitionSource[] {
   const text = normalizeText(question);
   const definitions: FunctionDefinitionSource[] = [];
@@ -72,6 +81,12 @@ function findFunctionDefinitions(question: string): FunctionDefinitionSource[] {
   return definitions;
 }
 
+/**
+ * 根据“画出/研究/交点”等措辞选择题目真正要求绘制的函数。
+ * @param question 题目文本。
+ * @param definitions 已提取函数。
+ * @returns 目标函数名或 null。
+ */
 function pickTargetName(question: string, definitions: FunctionDefinitionSource[]): string | null {
   if (definitions.length === 0) return null;
   const explicit = normalizeText(question).match(/(?:画出?|作出?|绘制|研究|求)\s*(?:函数)?\s*([fgh])\s*\(/);
@@ -172,6 +187,12 @@ function extractInequality(question: string): { left: string; operator: string; 
   return { left, operator: match[2], right: right || '0' };
 }
 
+/**
+ * 把函数题转换为 v2 函数场景：定义、分段、参数、区间、特征点与视口。
+ * @param question 题目文本。
+ * @param subject 可选学科。
+ * @returns 建模结果或 null。
+ */
 function modelFunction(question: string, subject?: string): ModeledVisualization | null {
   const definitions = findFunctionDefinitions(question);
   const inequality = /\\begin\{cases\}/.test(question) ? null : extractInequality(question);

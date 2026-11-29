@@ -1,3 +1,7 @@
+/**
+ * 运行时维护：定期清理过期幂等记录、已结束任务和其他可回收缓存数据。
+ */
+
 import { db } from './store.ts';
 import { IDEMPOTENCY_RETENTION_HOURS, MAINTENANCE_INTERVAL_HOURS, TASK_RETENTION_DAYS } from './config.ts';
 
@@ -42,6 +46,9 @@ export function runMaintenance(now = Date.now()): MaintenanceResult {
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * 按配置间隔启动周期维护任务，重复调用只注册一次。
+ */
 export function startMaintenance(): void {
   if (timer) return;
   if (MAINTENANCE_INTERVAL_HOURS <= 0) {

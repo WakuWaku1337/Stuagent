@@ -1,3 +1,7 @@
+/**
+ * 课件 HTTP 路由：按账号读取历史课件 HTML。
+ */
+
 import { Hono } from 'hono';
 import { getLegacyCourseware } from '../courseware/legacy.ts';
 import { deleteUnifiedVisualization, listUnifiedVisualizations } from '../learning/visualize.ts';

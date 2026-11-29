@@ -1,3 +1,7 @@
+/**
+ * RAG 外部依赖韧性：提供超时信号和带退避的重试执行器。
+ */
+
 import { RAG_RETRY_MAX, RAG_TIMEOUT_MS } from '../config.ts';
 
 export class RagCallError extends Error {
@@ -12,6 +16,10 @@ export class RagCallError extends Error {
   }
 }
 
+/**
+ * 创建 RAG 外部调用的统一超时信号。
+ * @returns AbortSignal。
+ */
 export function ragTimeoutSignal(): AbortSignal {
   return AbortSignal.timeout(RAG_TIMEOUT_MS);
 }

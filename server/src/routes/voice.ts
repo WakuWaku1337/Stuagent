@@ -1,3 +1,7 @@
+/**
+ * 语音 HTTP 路由：ASR 状态检查、音频转写和 TTS 合成。
+ */
+
 import { Hono, type Context } from 'hono';
 import {
   ASR_MODEL_NAME,
@@ -17,6 +21,7 @@ function voiceErrorResponse(c: Context, error: unknown) {
   return c.json({ code: 'VOICE_ERROR', error: message, message }, 500);
 }
 
+// ASR 状态与音频转写。
 voice.get('/asr', (c) =>
   c.json({
     ready: asrModelReady(),
@@ -51,6 +56,7 @@ function ttsMode(): 'server' | 'browser' {
   return process.env.TTS_BASE_URL?.trim() && process.env.TTS_MODEL?.trim() ? 'server' : 'browser';
 }
 
+// TTS 服务端合成；不可用时返回 browser 模式提示。
 voice.get('/tts', (c) =>
   c.json({
     mode: ttsMode(),

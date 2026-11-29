@@ -1,3 +1,7 @@
+/**
+ * 录音组合式函数：采集麦克风、输出音量电平、转换音频并触发转写。
+ */
+
 import { onBeforeUnmount, ref } from 'vue';
 import { transcribeAudio } from '../api/voice';
 import { toWav16k } from '../utils/audio';
@@ -37,6 +41,11 @@ function micError(error: unknown): string {
   return errorText(error) || '无法启动录音';
 }
 
+/**
+ * 创建麦克风录音状态：采集音频、绘制音量、限制 60 秒，并在停止后转 16k WAV 调用 ASR。
+ * @param options 成功文本与错误回调。
+ * @returns 录音状态和控制函数。
+ */
 export function useVoiceRecorder(options: RecorderOptions) {
   const supported = ref(
     typeof navigator !== 'undefined' &&
@@ -120,6 +129,9 @@ export function useVoiceRecorder(options: RecorderOptions) {
     });
   }
 
+  /**
+   * 请求麦克风权限、启动 MediaRecorder 和波形采样；权限或设备错误会转成可读提示。
+   */
   async function start() {
     if (recording.value || recognizing.value) return;
     if (!supported.value) {
@@ -166,6 +178,9 @@ export function useVoiceRecorder(options: RecorderOptions) {
     }
   }
 
+  /**
+   * 停止录音、清理音频资源并转写；短于最小时长时只提示不发起 ASR。
+   */
   async function stop() {
     if (!recording.value || !recorder) return;
     const activeRecorder = recorder;
@@ -197,6 +212,9 @@ export function useVoiceRecorder(options: RecorderOptions) {
     }
   }
 
+  /**
+   * 取消当前录音，不触发转写。
+   */
   async function cancel() {
     if (!recording.value) return;
     cancelled = true;

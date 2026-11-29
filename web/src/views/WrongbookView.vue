@@ -1,3 +1,5 @@
+<!-- 错题本页面：筛选、查看、删除错题并进入复习。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
@@ -26,6 +28,9 @@ const nextDue = computed(() => {
   return upcoming[0] ?? null;
 });
 
+/**
+ * 加载错题与到期数量。
+ */
 async function load() {
   loading.value = true;
   try {
@@ -39,6 +44,11 @@ async function load() {
   }
 }
 
+/**
+ * 提交复习质量并按 SM-2 更新下次复习时间。
+ * @param r 错题。
+ * @param quality 0–5 复习质量。
+ */
 async function review(r: WrongRecord, quality: number) {
   message.value = '';
   try {
@@ -59,6 +69,10 @@ async function review(r: WrongRecord, quality: number) {
   }
 }
 
+/**
+ * 删除错题记录。
+ * @param r 错题。
+ */
 async function remove(r: WrongRecord) {
   try {
     const res = await fetch(`/api/wrongbook/${r.record_id}`, { method: 'DELETE' });

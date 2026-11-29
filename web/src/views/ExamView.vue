@@ -1,3 +1,5 @@
+<!-- 考试复盘页面：录入/识别试卷、逐题分析和历史趋势。 -->
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -73,6 +75,9 @@ function fmt(sec: number) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/**
+ * 开始限时模拟考试。
+ */
 async function start() {
   loading.value = true;
   message.value = '';
@@ -100,6 +105,10 @@ async function start() {
   }
 }
 
+/**
+ * 提交试卷并展示成绩；auto 表示倒计时结束自动交卷。
+ * @param auto 是否自动提交。
+ */
 async function submit(auto = false) {
   if (submitting.value) return;
   if (!auto && answeredCount.value < questions.value.length) {

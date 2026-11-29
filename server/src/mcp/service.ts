@@ -1,3 +1,7 @@
+/**
+ * MCP 服务管理：维护 stdio/HTTP/SSE 连接配置，发现工具、控制授权与副作用确认，并代理工具调用。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -107,6 +111,11 @@ const STDIO_ENV_PASSTHROUGH = [
   'http_proxy', 'https_proxy', 'no_proxy',
 ];
 
+/**
+ * 构造 MCP stdio 子进程的最小环境变量，可叠加服务自定义环境。
+ * @param overrides 自定义环境变量。
+ * @returns 子进程环境。
+ */
 export function stdioEnv(overrides: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = {};
   for (const key of [...STDIO_ENV_KEYS, ...STDIO_ENV_PASSTHROUGH]) {
@@ -254,10 +263,18 @@ function getRowByName(name: string): McpRow | undefined {
   return db.prepare('SELECT * FROM mcp_servers WHERE name = ?').get(name) as unknown as McpRow | undefined;
 }
 
+/**
+ * 列出当前 MCP 服务及工具授权视图。
+ * @returns 服务视图列表。
+ */
 export function listMcpServers(): McpServerView[] {
   return (db.prepare('SELECT * FROM mcp_servers ORDER BY created_at ASC').all() as unknown as McpRow[]).map(toView);
 }
 
+/**
+ * 汇总所有服务中已启用的工具。
+ * @returns 服务与工具对。
+ */
 export function mcpTools(): { server: McpServerView; tool: McpToolInfo }[] {
   const output: { server: McpServerView; tool: McpToolInfo }[] = [];
   for (const server of listMcpServers()) {
@@ -343,6 +360,11 @@ function updateStatus(id: string, patch: { status: McpStatus; last_error?: strin
   }
 }
 
+/**
+ * 保存新的 MCP 服务配置并加密敏感环境变量/请求头。
+ * @param input 传输方式、命令或 URL、工具白名单和密钥。
+ * @returns 服务视图。
+ */
 export function createMcpServer(input: McpServerInput): McpServerView {
   const name = normalizeName(input.name);
   if (getRowByName(name)) throw new McpError('MCP_NAME_EXISTS', 'MCP 名称已存在', 409);
@@ -378,6 +400,12 @@ export function createMcpServer(input: McpServerInput): McpServerView {
   return toView(getRow(id)!);
 }
 
+/**
+ * 更新服务配置；secretsUnchanged 为 true 时保留原密钥。
+ * @param id 服务 ID。
+ * @param input 要修改的字段。
+ * @returns 更新后的服务视图。
+ */
 export function updateMcpServer(
   id: string,
   input: Partial<McpServerInput> & { secretsUnchanged?: boolean },
@@ -430,6 +458,11 @@ export function updateMcpServer(
   return toView(getRow(id)!);
 }
 
+/**
+ * 删除 MCP 服务及其工具授权/确认状态。
+ * @param id 服务 ID。
+ * @returns 是否删除成功。
+ */
 export function deleteMcpServer(id: string): boolean {
   const row = getRow(id);
   if (!row) return false;
@@ -439,6 +472,11 @@ export function deleteMcpServer(id: string): boolean {
   return true;
 }
 
+/**
+ * 连接 MCP 服务并测量工具发现延迟。
+ * @param id 服务 ID。
+ * @returns 服务状态和延迟。
+ */
 export async function testMcpServer(id: string): Promise<{ server: McpServerView; latency_ms: number }> {
   const row = getRow(id);
   if (!row) throw new McpError('MCP_NOT_FOUND', 'MCP 服务不存在', 404);
@@ -455,6 +493,13 @@ export async function testMcpServer(id: string): Promise<{ server: McpServerView
   }
 }
 
+/**
+ * 校验服务/工具授权、副作用确认和参数后代理 MCP 调用。
+ * @param serverId 服务 ID。
+ * @param toolName 工具名。
+ * @param args 工具参数。
+ * @returns MCP 内容与结构化结果。
+ */
 export async function callMcpTool(
   serverId: string,
   toolName: string,
@@ -487,6 +532,13 @@ export async function callMcpTool(
   }
 }
 
+/**
+ * 开启或关闭单个 MCP 工具的授权。
+ * @param serverId 服务 ID。
+ * @param toolName 工具名。
+ * @param enabled 是否授权。
+ * @returns 更新后的服务视图。
+ */
 export function setMcpToolEnabled(serverId: string, toolName: string, enabled: boolean): McpServerView {
   const row = getRow(serverId);
   if (!row) throw new McpError('MCP_NOT_FOUND', 'MCP 服务不存在', 404);
@@ -523,6 +575,9 @@ export function confirmMcpTool(serverId: string, toolName: string): McpServerVie
   return toView(getRow(serverId)!);
 }
 
+/**
+ * 把数据库中的 MCP 配置同步到 Pi 可读取的 mcp.json。
+ */
 export async function syncMcpJson(): Promise<void> {
   const rows = db.prepare('SELECT * FROM mcp_servers ORDER BY created_at ASC').all() as unknown as McpRow[];
   const servers: Record<string, unknown> = {};

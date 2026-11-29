@@ -1,3 +1,5 @@
+<!-- 基础矢量图组件：把示意图图元渲染为内联 SVG。 -->
+
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Visualization } from '../../api/visualize';

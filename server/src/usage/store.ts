@@ -1,6 +1,11 @@
+/**
+ * 模型用量存储：记录 token/费用，按日、模型和账号汇总。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { db } from '../store.ts';
-import { getSettings } from '../settings/store.ts';
+import { getAccountSettings, SYSTEM_SCOPE } from '../settings/store.ts';
+import { BudgetExceededError } from '../settings/errors.ts';
 import { currentLearnerId } from '../learning/context.ts';
 import { currentTraceId } from '../trace.ts';
 
@@ -49,6 +54,10 @@ function round(value: number, digits = 2): number {
   return Math.round(value * factor) / factor;
 }
 
+/**
+ * 记录一次模型调用用量与估算费用，并刷新聚合数据。
+ * @param input 场景、模型、token、耗时和账号。
+ */
 export function recordUsage(input: UsageInput): void {
   try {
     db.prepare(
@@ -84,6 +93,26 @@ function since(days: number): number {
   return Date.now() - Math.max(1, days) * 86_400_000;
 }
 
+/**
+ * 校验账号本月估算费用是否超过其预算；平台账号不自我阻断。
+ * @param scope 账号作用域。
+ */
+export function assertWithinBudget(scope: string): void {
+  if (scope === SYSTEM_SCOPE) return;
+  const settings = getAccountSettings(scope);
+  if (settings.monthlyBudget <= 0) return;
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const row = db
+    .prepare('SELECT COALESCE(SUM(cost), 0) AS cost FROM usage_records WHERE learner_id = ? AND created_at >= ?')
+    .get(scope, monthStart.getTime()) as { cost: number } | undefined;
+  const monthCost = num(row?.cost);
+  if (monthCost >= settings.monthlyBudget) {
+    throw new BudgetExceededError(settings.monthlyBudget, monthCost);
+  }
+}
+
 function learnerClause(learnerId?: string): string {
   return learnerId ? ' AND learner_id = ?' : '';
 }
@@ -92,6 +121,12 @@ function learnerParams(learnerId?: string): string[] {
   return learnerId ? [learnerId] : [];
 }
 
+/**
+ * 汇总指定时间窗口内的调用量、token 和费用。
+ * @param days 天数。
+ * @param learnerId 可选账号过滤。
+ * @returns 汇总视图。
+ */
 export function usageSummary(days = 30, learnerId?: string) {
   const from = since(days);
   const totals =
@@ -158,7 +193,8 @@ export function usageSummary(days = 30, learnerId?: string) {
       .all(from, ...learnerParams(learnerId)) as unknown as Record<string, unknown>[]
   ).map(groupRow);
 
-  const settings = getSettings();
+  const budgetSettings = learnerId ? getAccountSettings(learnerId) : null;
+  const monthlyBudget = budgetSettings ? budgetSettings.monthlyBudget : null;
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
@@ -169,7 +205,8 @@ export function usageSummary(days = 30, learnerId?: string) {
         .get(monthStart.getTime(), ...learnerParams(learnerId)) as { cost: number | null } | undefined
     )?.cost,
   );
-  const percent = settings.monthlyBudget > 0 ? Math.min(100, round((monthCost / settings.monthlyBudget) * 100, 1)) : 0;
+  const percent =
+    monthlyBudget && monthlyBudget > 0 ? Math.min(100, round((monthCost / monthlyBudget) * 100, 1)) : 0;
 
   return {
     range: { days, from, to: Date.now() },
@@ -191,10 +228,10 @@ export function usageSummary(days = 30, learnerId?: string) {
     byScenario,
     bySubject,
     budget: {
-      monthlyBudget: settings.monthlyBudget,
+      monthlyBudget,
       monthCost: round(monthCost, 6),
       percent,
-      warning: settings.monthlyBudget > 0 && percent >= 80,
+      warning: Boolean(monthlyBudget && monthlyBudget > 0 && percent >= 80),
       currency: 'USD',
     },
   };
@@ -211,6 +248,12 @@ function groupRow(row: Record<string, unknown>): UsageGroupRow {
   };
 }
 
+/**
+ * 按日聚合 token 与费用。
+ * @param days 天数。
+ * @param learnerId 可选账号。
+ * @returns 每日序列。
+ */
 export function usageDaily(days = 30, learnerId?: string): UsageTimeRow[] {
   return (
     db
@@ -233,6 +276,12 @@ export function usageDaily(days = 30, learnerId?: string): UsageTimeRow[] {
   }));
 }
 
+/**
+ * 计算时间窗口内的总费用和按模型分布。
+ * @param days 天数。
+ * @param learnerId 可选账号。
+ * @returns 成本汇总。
+ */
 export function usageCost(days = 30, learnerId?: string) {
   const summary = usageSummary(days, learnerId);
   return {
@@ -245,6 +294,13 @@ export function usageCost(days = 30, learnerId?: string) {
   };
 }
 
+/**
+ * 读取明细记录，供用量页面分页展示。
+ * @param days 天数。
+ * @param limit 最大条数。
+ * @param learnerId 可选账号。
+ * @returns 用量明细。
+ */
 export function usageRecords(days = 30, limit = 500, learnerId?: string) {
   return db
     .prepare(

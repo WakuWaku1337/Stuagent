@@ -1,3 +1,7 @@
+/**
+ * 运维脚本：由管理员或 CLI 创建普通用户账号。
+ */
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';

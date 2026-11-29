@@ -1,3 +1,7 @@
+/**
+ * Agent 角色注册表：集中定义 Tutor、Quizzer、Analyst、Solver 的展示信息、工作区目录和提示词入口。
+ */
+
 export type AgentId = 'tutor' | 'quizzer' | 'analyst' | 'solver';
 
 export interface AgentMeta {
@@ -36,6 +40,11 @@ export const AGENTS: Record<AgentId, AgentMeta> = {
 
 export const AGENT_IDS = Object.keys(AGENTS) as AgentId[];
 
+/**
+ * 判断未知值是否为已注册的 Agent ID。
+ * @param value 待检查值。
+ * @returns 类型守卫结果。
+ */
 export function isAgentId(value: unknown): value is AgentId {
   return typeof value === 'string' && AGENT_IDS.includes(value as AgentId);
 }

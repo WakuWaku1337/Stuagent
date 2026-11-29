@@ -1,3 +1,7 @@
+/**
+ * 学习计划 HTTP 路由：生成、更新、任务勾选、归档和删除。
+ */
+
 import { Hono, type Context } from 'hono';
 import {
   PlanError,
@@ -14,7 +18,7 @@ const plan = new Hono();
 
 function errorResponse(c: Context, error: unknown) {
   if (error instanceof PlanError) {
-    return c.json({ code: error.code, message: error.message }, error.status as 400);
+    return c.json({ code: error.code, message: error.message }, error.status as 400 | 500);
   }
   return c.json({ code: 'PLAN_ERROR', message: error instanceof Error ? error.message : String(error) }, 500);
 }

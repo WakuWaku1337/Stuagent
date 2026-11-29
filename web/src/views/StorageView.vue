@@ -1,3 +1,5 @@
+<!-- 存储管理页面：配额、占用明细、清理策略和手动清理。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import {
@@ -97,6 +99,10 @@ function barWidth(bytes: number, total: number): string {
   return total > 0 ? `${Math.max(2, Math.round((bytes / total) * 100))}%` : '0%';
 }
 
+/**
+ * 读取存储统计与清理历史。
+ * @param silent 是否静默刷新。
+ */
 async function load(silent = false): Promise<void> {
   if (!silent) loading.value = true;
   errorMessage.value = '';
@@ -122,6 +128,9 @@ function payload(dryRun: boolean) {
   };
 }
 
+/**
+ * 执行 dry-run 扫描，预估可回收空间。
+ */
 async function scan(): Promise<void> {
   previewing.value = true;
   errorMessage.value = '';
@@ -138,6 +147,9 @@ async function scan(): Promise<void> {
   }
 }
 
+/**
+ * 执行实际清理并刷新统计。
+ */
 async function cleanup(): Promise<void> {
   if (cleaning.value) return;
   errorMessage.value = '';

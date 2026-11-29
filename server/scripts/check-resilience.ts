@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证外部调用超时、重试和降级路径。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';

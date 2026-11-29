@@ -1,3 +1,7 @@
+/**
+ * Docling 客户端：探测 OCR 服务、提交文档转换并规范化返回的页面 Markdown。
+ */
+
 import { readFile, writeFile } from 'node:fs/promises';
 
 const BASE_URL = (process.env.DOCLING_URL ?? 'http://localhost:5001').replace(/\/+$/, '');
@@ -59,10 +63,18 @@ interface DoclingDocumentJson {
   pictures?: DoclingItem[];
 }
 
+/**
+ * 读取 Docling 服务地址并去除末尾斜杠。
+ * @returns 服务 Base URL。
+ */
 export function doclingBaseUrl(): string {
   return BASE_URL;
 }
 
+/**
+ * 探测 Docling 健康接口。
+ * @returns 服务可用时为 true；网络错误视为不可用。
+ */
 export async function doclingAvailable(): Promise<boolean> {
   for (const path of ['/health', '/v1/health']) {
     try {
@@ -418,6 +430,13 @@ function parseConversion(body: Record<string, unknown>): DoclingConversion {
   return { pageCount: pages.length, markdown, pages };
 }
 
+/**
+ * 提交文件给 Docling 异步转换并轮询结果；可选使用缓存文件避免重复转换。
+ * @param file 文件路径或 Buffer。
+ * @param filename 原始文件名。
+ * @param options 缓存路径和是否强制重转。
+ * @returns 页面、置信度和任务元信息。
+ */
 export async function convertWithDocling(
   file: string | Buffer,
   filename: string,

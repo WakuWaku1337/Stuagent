@@ -1,15 +1,20 @@
+<!-- 根组件：初始化账号状态、渲染全局布局与路由出口。 -->
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ArrowDown, Menu, SwitchButton, User } from '@element-plus/icons-vue';
 import { ElNotification } from 'element-plus';
 import SideNav from './components/SideNav.vue';
+import FocusMobile from './components/FocusMobile.vue';
 import { api } from './api/data';
 import { useAuthStore } from './stores/auth';
+import { useFocusStore } from './stores/focus';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const focus = useFocusStore();
 const navOpen = ref(false);
 const online = ref<boolean | null>(null);
 const modelLabel = ref('');
@@ -31,8 +36,21 @@ const statusText = computed(() => {
   return online.value ? '服务在线' : '服务离线';
 });
 
+watch(
+  [() => focus.isRunning, () => focus.displayTime, title],
+  () => {
+    document.title = focus.isRunning
+      ? `${focus.displayTime} · ${title.value}`
+      : `${title.value} · 智学 EduPi`;
+  },
+  { immediate: true },
+);
+
 let timer: ReturnType<typeof setInterval> | undefined;
 
+/**
+ * 轮询后端健康与认证状态，并在账号失效时跳转登录。
+ */
 async function probe() {
   const [health, model, wrongbook] = await Promise.allSettled([
     api.health(),
@@ -42,6 +60,9 @@ async function probe() {
   online.value = health.status === 'fulfilled';
   if (model.status === 'fulfilled' && model.value.configured && model.value.model) {
     modelLabel.value = model.value.model;
+  } else {
+    // 切换账号或 Key 被删除后，不能继续显示上一个账号的模型名。
+    modelLabel.value = '';
   }
   if (wrongbook.status === 'fulfilled') {
     dueReviews.value = wrongbook.value.due;
@@ -49,6 +70,9 @@ async function probe() {
   }
 }
 
+/**
+ * 提示今日到期的错题复习数量。
+ */
 function remindReviews() {
   if (dueReviews.value <= 0) return;
   const today = new Date();
@@ -94,6 +118,9 @@ watch(
   { immediate: true },
 );
 
+/**
+ * 处理侧栏/全局命令事件并转发到对应页面动作。
+ */
 async function onUserCommand(command: string): Promise<void> {
   if (command === 'account') {
     await router.push('/account');
@@ -141,6 +168,7 @@ onBeforeUnmount(stopProbe);
           <p v-if="subtitle" class="topbar-sub">{{ subtitle }}</p>
         </div>
         <div class="topbar-spacer" />
+        <FocusMobile />
         <router-link v-if="dueReviews > 0" to="/wrongbook" class="review-pill">
           待复习 {{ dueReviews }}
         </router-link>
@@ -175,7 +203,14 @@ onBeforeUnmount(stopProbe);
         </el-dropdown>
       </header>
 
-      <main class="canvas" :class="{ 'is-chat': isChat }">
+      <main
+        class="canvas"
+        :class="{
+          'is-chat': isChat,
+          'is-model': route.name === 'my-model',
+          'is-governance': route.name === 'governance',
+        }"
+      >
         <router-view />
       </main>
     </div>
@@ -191,7 +226,7 @@ onBeforeUnmount(stopProbe);
   border-radius: 999px;
   background: var(--warning-soft);
   color: var(--warning);
-  font-size: 11.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -243,6 +278,13 @@ onBeforeUnmount(stopProbe);
 
 @media (max-width: 720px) {
   .user-name {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .review-pill,
+  .status-pill {
     display: none;
   }
 }

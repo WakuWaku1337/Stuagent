@@ -1,3 +1,7 @@
+/**
+ * Vite 构建配置：注册 Vue 插件、开发代理和构建输出。
+ */
+
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 

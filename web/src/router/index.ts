@@ -1,3 +1,7 @@
+/**
+ * 前端路由表：定义公开认证页、学习功能页和管理员页的路径与守卫。
+ */
+
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 
@@ -6,6 +10,7 @@ const LoginView = () => import('../views/LoginView.vue');
 const RegisterView = () => import('../views/RegisterView.vue');
 const AccountView = () => import('../views/AccountView.vue');
 const AdminView = () => import('../views/AdminView.vue');
+const GovernanceView = () => import('../views/GovernanceView.vue');
 const PlanView = () => import('../views/PlanView.vue');
 const ChatView = () => import('../views/ChatView.vue');
 const DocumentsView = () => import('../views/DocumentsView.vue');
@@ -16,6 +21,7 @@ const ExamView = () => import('../views/ExamView.vue');
 const TasksView = () => import('../views/TasksView.vue');
 const ReviewView = () => import('../views/ReviewView.vue');
 const SettingsView = () => import('../views/SettingsView.vue');
+const MyModelView = () => import('../views/MyModelView.vue');
 const UsageView = () => import('../views/UsageView.vue');
 const StorageView = () => import('../views/StorageView.vue');
 const McpView = () => import('../views/McpView.vue');
@@ -128,10 +134,22 @@ const router = createRouter({
       meta: { title: '账号管理', subtitle: '账号、角色、会话与认证审计', adminOnly: true },
     },
     {
+      path: '/governance',
+      name: 'governance',
+      component: GovernanceView,
+      meta: { title: '知识库治理', subtitle: '清洗质量、冲突裁决、版本发布与检索隔离', adminOnly: true },
+    },
+    {
+      path: '/my-model',
+      name: 'my-model',
+      component: MyModelView,
+      meta: { title: '我的模型', subtitle: '接入自己的 API Key、选择模型并控制预算' },
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: SettingsView,
-      meta: { title: '模型设置', subtitle: 'Provider、密钥、思考强度与生成参数', adminOnly: true },
+      meta: { title: '平台兜底', subtitle: '仅管理员维护：供未配置用户临时使用', adminOnly: true },
     },
     {
       path: '/usage',
@@ -160,6 +178,9 @@ const router = createRouter({
   ],
 });
 
+/**
+ * 路由守卫：首次进入先初始化认证；未登录跳登录页，强制改密时只放行账号页，管理员页校验角色。
+ */
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   if (!auth.ready) await auth.bootstrap();
@@ -182,6 +203,14 @@ router.beforeEach(async (to) => {
     return { name: 'home' };
   }
   return true;
+});
+
+/**
+ * 让浏览器标签、历史记录和读屏页面公告都带上当前路由名称。
+ */
+router.afterEach((to) => {
+  const title = (to.meta.title as string | undefined) ?? '学习台';
+  document.title = `${title} · 智学 EduPi`;
 });
 
 export default router;

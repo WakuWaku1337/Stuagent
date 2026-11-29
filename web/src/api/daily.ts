@@ -1,3 +1,7 @@
+/**
+ * 每日练习 API 客户端：概览、开始练习和提交答案。
+ */
+
 export interface DailyPractice {
   date: string;
   learner_id: string;
@@ -66,10 +70,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+/**
+ * 读取今日练习、连续天数和推荐重点。
+ * @returns 每日练习概览。
+ */
 export function fetchDaily(): Promise<DailyOverview> {
   return request('/api/daily');
 }
 
+/**
+ * 开始或复用今日每日练习。
+ * @param subject 可选学科。
+ * @returns 练习会话和题目。
+ */
 export function startDaily(subject?: string): Promise<StartDailyResult> {
   return request('/api/daily/start', {
     method: 'POST',
@@ -78,6 +91,12 @@ export function startDaily(subject?: string): Promise<StartDailyResult> {
   });
 }
 
+/**
+ * 提交每日练习答案。
+ * @param questionId 题目 ID。
+ * @param answer 学生答案。
+ * @returns 判分、进度和连续天数。
+ */
 export function answerDaily(questionId: string, answer: string): Promise<AnswerDailyResult> {
   return request('/api/daily/answer', {
     method: 'POST',

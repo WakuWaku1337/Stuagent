@@ -1,3 +1,7 @@
+/**
+ * Cross-Encoder 精排：调用重排服务并对候选结果做稳定排序。
+ */
+
 import { RagCallError, ragTimeoutSignal, withRetry } from './resilience.ts';
 
 export interface RerankResult {

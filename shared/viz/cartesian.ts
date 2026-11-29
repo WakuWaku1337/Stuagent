@@ -1,3 +1,7 @@
+/**
+ * 笛卡尔可视化编译器：采样函数、求零点/交点/极值、生成区域与曲线渲染模型。
+ */
+
 import { compileExpression } from '../expression';
 import type {
   Boundary,
@@ -104,6 +108,14 @@ function refineMinimum(fn: Evaluator, lo: number, hi: number): number | null {
   return (left + right) / 2;
 }
 
+/**
+ * 用密集采样定位变号根，并补扫 |f| 局部极小值以捕获偶重根；最后去重并按 limit 截断。
+ * @param fn 一元函数求值器。
+ * @param min 搜索下界。
+ * @param max 搜索上界。
+ * @param limit 最大根数。
+ * @returns 根坐标列表。
+ */
 function findRoots(fn: Evaluator, min: number, max: number, limit: number): number[] {
   const samples = 900;
   const roots: number[] = [];
@@ -143,6 +155,14 @@ function findRoots(fn: Evaluator, min: number, max: number, limit: number): numb
     .slice(0, limit);
 }
 
+/**
+ * 用三采样点识别局部极值，再进行三分法细化，并去除相邻重复点。
+ * @param fn 一元函数求值器。
+ * @param min 搜索下界。
+ * @param max 搜索上界。
+ * @param limit 最大极值数。
+ * @returns 极值点列表。
+ */
 function findExtrema(fn: Evaluator, min: number, max: number, limit: number): { x: number; y: number }[] {
   const samples = 700;
   const output: { x: number; y: number }[] = [];
@@ -258,6 +278,16 @@ function computeFeatures(
   return unique.slice(0, 50);
 }
 
+/**
+ * 按视口宽度自适应采样；遇到非有限值或大跳变时断线，避免把渐近线画成连线。
+ * @param id 曲线 ID。
+ * @param label 展示标签。
+ * @param role 曲线角色。
+ * @param fn 求值器。
+ * @param view 当前视口。
+ * @param width 画布宽度。
+ * @returns 分段折线数据。
+ */
 function sampleCurve(
   id: string,
   label: string,
@@ -295,6 +325,13 @@ function boundaryValue(boundary: Boundary, x: number, evaluators: Map<string, Ev
   return fn ? fn(x) : Number.NaN;
 }
 
+/**
+ * 在两个边界之间采样并构造闭合填充多边形，同时返回填充面积占比。
+ * @param region 区域定义。
+ * @param evaluators 函数求值器表。
+ * @param view 当前视口。
+ * @returns 多边形及面积比例。
+ */
 function buildBetweenPolygons(
   region: Extract<FunctionGraphScene['regions'][number], { kind: 'between' }>,
   evaluators: Map<string, Evaluator>,
@@ -515,6 +552,12 @@ function conicSegments(
   return { view: { x: xRange, y: yRange }, segments };
 }
 
+/**
+ * 把函数图或圆锥曲线 VizDocument 编译为渲染模型：建立求值器、计算特征点、推导视口、采样曲线并填充区域。
+ * @param doc 已通过 v2 校验的可视化文档。
+ * @param options 画布尺寸、参数覆盖值和需要隐藏的曲线集合。
+ * @returns 含曲线、区域、特征点、圆锥曲线线段和诊断信息的渲染模型。
+ */
 export function compileCartesian(doc: VizDocumentV2, options: CompileOptions): CartesianRenderModel {
   const diagnostics: VizDiagnostic[] = [...(doc.diagnostics ?? [])];
   if (doc.kind === 'conic') {

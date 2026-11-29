@@ -1,3 +1,7 @@
+/**
+ * 运维脚本：检查并迁移账号隔离数据，可选重建 RAG 索引。
+ */
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 

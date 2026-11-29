@@ -1,3 +1,7 @@
+/**
+ * 模型目录：定义 Provider/Model 元数据，解析场景模型并判断视觉能力。
+ */
+
 import { FAST_MODEL_ID } from '../config.ts';
 
 export type ProviderApi = 'openai-completions' | 'anthropic-messages';
@@ -43,12 +47,22 @@ function model(
 const VISION_ID_PATTERN =
   /(gpt-4o|gpt-4\.1|gpt-4-vision|gemini|claude|qwen.*vl|qwen3\.8-flash|vision|llava|pixtral|glm-4v)/i;
 
+/**
+ * 判断模型是否声明支持图片输入。
+ * @param model Provider 模型元数据。
+ * @returns 支持视觉时为 true。
+ */
 export function modelSupportsVision(model: ProviderModel | null | undefined): boolean {
   if (!model) return false;
   if (model.vision !== undefined) return model.vision;
   return VISION_ID_PATTERN.test(model.id);
 }
 
+/**
+ * 在指定 Provider 中寻找可用于图片识别的模型。
+ * @param providerId Provider ID。
+ * @returns 视觉模型或 undefined。
+ */
 export function findVisionModel(providerId: string): ProviderModel | undefined {
   return findProvider(providerId)?.models.find((item) => modelSupportsVision(item));
 }
@@ -144,6 +158,10 @@ const STATIC_PROVIDERS: ProviderDef[] = [
   },
 ];
 
+/**
+ * 把环境变量中的模型配置转换为一个虚拟 Provider。
+ * @returns Provider 定义；未配置时返回 null。
+ */
 export function envProvider(): ProviderDef | null {
   const baseUrl = process.env.LLM_BASE_URL;
   const modelId = process.env.LLM_MODEL;
@@ -162,6 +180,10 @@ export function envProvider(): ProviderDef | null {
   };
 }
 
+/**
+ * 列出内置和自定义 Provider。
+ * @returns Provider 定义列表。
+ */
 export function listProviders(): ProviderDef[] {
   const providers = [...STATIC_PROVIDERS];
   const env = envProvider();
@@ -169,14 +191,31 @@ export function listProviders(): ProviderDef[] {
   return providers;
 }
 
+/**
+ * 按 ID 查找 Provider。
+ * @param id Provider ID。
+ * @returns Provider 或 undefined。
+ */
 export function findProvider(id: string): ProviderDef | undefined {
   return listProviders().find((provider) => provider.id === id);
 }
 
+/**
+ * 按 Provider 和模型 ID 查找模型元数据。
+ * @param providerId Provider ID。
+ * @param modelId 模型 ID。
+ * @returns 模型或 undefined。
+ */
 export function findModel(providerId: string, modelId: string): ProviderModel | undefined {
   return findProvider(providerId)?.models.find((item) => item.id === modelId);
 }
 
+/**
+ * 查找模型；配置的模型不存在时回退到该 Provider 的默认模型。
+ * @param providerId Provider ID。
+ * @param modelId 配置模型 ID。
+ * @returns 可用模型元数据。
+ */
 export function modelOrDefault(providerId: string, modelId: string): ProviderModel {
   return (
     findModel(providerId, modelId) ?? {
@@ -194,6 +233,13 @@ export function modelOrDefault(providerId: string, modelId: string): ProviderMod
 /** 快模型只用于明确列出的轻量场景；未配置或模型不在目录中时保持原模型 */
 const FAST_MODEL_SCENARIOS = new Set(['routing']);
 
+/**
+ * 读取某场景指定模型；未指定时返回场景回退模型。
+ * @param providerId Provider ID。
+ * @param scenario 场景名（chat/quiz/routing 等）。
+ * @param fallback 默认模型 ID。
+ * @returns 模型 ID。
+ */
 export function modelForScenario(providerId: string, scenario: string, fallback: string): string {
   if (!FAST_MODEL_ID || !FAST_MODEL_SCENARIOS.has(scenario) || providerId === 'none') return fallback;
   const provider = findProvider(providerId);

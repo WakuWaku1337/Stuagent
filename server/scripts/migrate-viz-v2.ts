@@ -1,3 +1,7 @@
+/**
+ * 迁移脚本：把历史可视化记录转换为 VizPlan v2。
+ */
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 

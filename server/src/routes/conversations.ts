@@ -1,3 +1,7 @@
+/**
+ * 对话 HTTP 路由：会话列表、详情、重命名、置顶、删除和消息查询。
+ */
+
 import { Hono } from 'hono';
 import {
   createConversation,
@@ -14,6 +18,7 @@ import { conversationMediaIds } from '../storage/refs.ts';
 
 const conversations = new Hono();
 
+// 会话列表与创建。
 conversations.get('/', (c) => {
   const limit = Number(c.req.query('limit') ?? 50);
   const offset = Number(c.req.query('offset') ?? 0);
@@ -32,6 +37,7 @@ conversations.post('/', async (c) => {
   return c.json(createConversation(title), 201);
 });
 
+// 会话详情、消息分页与更新。
 conversations.get('/:id', (c) => {
   const conversation = getConversation(c.req.param('id'));
   if (!conversation) return c.json({ error: '会话不存在' }, 404);
@@ -100,6 +106,7 @@ conversations.delete('/:id', async (c) => {
   });
 });
 
+// 会话内发送消息复用聊天主流程。
 conversations.post('/:id/messages', async (c) => {
   const conversation = getConversation(c.req.param('id'));
   if (!conversation) return c.json({ error: '会话不存在' }, 404);

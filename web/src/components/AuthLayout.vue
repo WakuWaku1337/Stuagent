@@ -1,3 +1,5 @@
+<!-- 认证页面外壳：统一登录/注册页的品牌区、布局与响应式样式。 -->
+
 <script setup lang="ts">
 defineProps<{
   title: string;

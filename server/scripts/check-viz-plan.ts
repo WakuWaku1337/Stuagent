@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证 VizPlan v2 严格校验和各类型场景。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

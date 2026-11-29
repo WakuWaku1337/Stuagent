@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证 ASR 模型、音频转写和 TTS 接口。
+ */
+
 import './lib/same-origin-fetch.ts';
 import { readFile } from 'node:fs/promises';
 

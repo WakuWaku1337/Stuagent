@@ -1,3 +1,5 @@
+<!-- 聊天历史侧栏：会话搜索、分组、置顶、重命名和删除操作。 -->
+
 <script setup lang="ts">
 import { computed } from 'vue';
 import { MoreFilled, Plus, Search, Top } from '@element-plus/icons-vue';
@@ -51,6 +53,11 @@ const groups = computed(() => {
   ].filter((group) => group.items.length > 0);
 });
 
+/**
+ * 把会话更新时间格式化为今天显示时分、更早显示月日。
+ * @param timestamp 毫秒时间戳。
+ * @returns 展示文本。
+ */
 function timeLabel(timestamp: number): string {
   const date = new Date(timestamp);
   if (timestamp >= dayStart) {
@@ -59,11 +66,20 @@ function timeLabel(timestamp: number): string {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
+/**
+ * 切换会话；生成中禁止切换，避免流式响应写错会话。
+ * @param id 会话 ID。
+ */
 function select(id: string) {
   if (props.streaming) return;
   emit('select', id);
 }
 
+/**
+ * 处理重命名、置顶、删除命令；当前会话生成中时禁止危险操作。
+ * @param command 菜单命令。
+ * @param item 目标会话。
+ */
 function onCommand(command: string, item: ConversationItem) {
   if (props.streaming && item.conversation_id === props.currentId) return;
   if (command === 'rename') emit('rename', item);

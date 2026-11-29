@@ -1,16 +1,24 @@
+/**
+ * 文档解析器集合：按扩展名解析 Markdown、文本、DOCX、DOC 与 PDF，统一输出带位置信息的文本块。
+ */
+
 export interface ParsedBlock {
   text: string;
   chapter: string;
   page?: number;
+  /** 内容角色：题干/正文、答案、练习、备注 */
+  role?: 'content' | 'answer' | 'exercise' | 'note';
 }
 
 import iconv from 'iconv-lite';
+import { compactMath } from './math-text.ts';
 
 const HEADING_RE = /^(#{1,4})\s+(.+)$/;
 
 /** Markdown：按标题维护章节路径，正文按空行分段 */
 export function parseMarkdown(raw: string): ParsedBlock[] {
-  const lines = raw.split(/\r?\n/);
+  const compacted = compactMath(raw).text;
+  const lines = compacted.split(/\r?\n/);
   const blocks: ParsedBlock[] = [];
   const stack: string[] = [];
   let buffer: string[] = [];
@@ -41,8 +49,8 @@ export function parseMarkdown(raw: string): ParsedBlock[] {
 /** 纯文本：按空行分段，章节留空 */
 export function parseText(raw: string): ParsedBlock[] {
   return mergeTinyBlocks(
-    raw
-      .split(/\r?\n\s*\r?\n/)
+    compactMath(raw)
+      .text.split(/\r?\n\s*\r?\n/)
       .map((t) => t.trim())
       .filter(Boolean)
       .map((text) => ({ text, chapter: '' })),
@@ -104,7 +112,7 @@ export async function parsePdf(buffer: Buffer): Promise<ParsedBlock[]> {
       lines.push(item.str);
       lastY = y;
     }
-    const text = lines.join('').replace(/[ \t]+/g, ' ').trim();
+    const text = compactMath(lines.join('').replace(/[ \t]+/g, ' ').trim()).text;
     if (!text) continue;
     const chapter = detectChapter(text);
     for (const para of text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)) {
@@ -147,6 +155,11 @@ function mergeTinyBlocks(blocks: ParsedBlock[], minLen = 80): ParsedBlock[] {
   return out;
 }
 
+/**
+ * 根据 BOM 和字节特征检测文本编码，并用 iconv 解码为 UTF-8。
+ * @param buffer 原始文件字节。
+ * @returns 解码后的文本。
+ */
 export function detectEncoding(buffer: Buffer): string {
   const utf8 = buffer.toString('utf8');
   if (!utf8.includes('\uFFFD')) return utf8;

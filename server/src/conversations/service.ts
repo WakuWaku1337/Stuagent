@@ -1,3 +1,7 @@
+/**
+ * 对话与消息持久化：维护会话生命周期、消息顺序、引用、附件和可视化关联。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { db } from '../store.ts';
 import { currentLearnerId } from '../learning/context.ts';
@@ -63,6 +67,11 @@ function flatten(text: string): string {
     .trim();
 }
 
+/**
+ * 从首条用户消息生成会话标题：去除 Markdown 后截取前 24 个字符。
+ * @param text 消息文本。
+ * @returns 可展示标题或默认标题。
+ */
 export function titleFromMessage(text: string): string {
   const clean = flatten(text);
   if (!clean) return DEFAULT_TITLE;
@@ -104,6 +113,11 @@ function ownsConversation(id: string): boolean {
   );
 }
 
+/**
+ * 在当前学习者名下创建会话；显式标题会关闭自动标题。
+ * @param title 可选初始标题。
+ * @returns 新建会话摘要。
+ */
 export function createConversation(title?: string): Conversation {
   const now = Date.now();
   const id = randomUUID();
@@ -115,6 +129,11 @@ export function createConversation(title?: string): Conversation {
   return getConversation(id)!;
 }
 
+/**
+ * 读取当前学习者的单个会话摘要。
+ * @param id 会话 ID。
+ * @returns 会话或 undefined。
+ */
 export function getConversation(id: string): Conversation | undefined {
   const row = db
     .prepare(`${summarySelect} WHERE c.conversation_id = ? AND c.learner_id = ?`)
@@ -122,6 +141,11 @@ export function getConversation(id: string): Conversation | undefined {
   return row ? toConversation(row) : undefined;
 }
 
+/**
+ * 分页搜索当前学习者的会话，匹配标题或消息内容；置顶会话优先。
+ * @param options 搜索词、条数和偏移。
+ * @returns 会话列表、总数和是否还有下一页。
+ */
 export function listConversations(
   options: { q?: string; limit?: number; offset?: number } = {},
 ): { conversations: Conversation[]; total: number; hasMore: boolean } {
@@ -152,6 +176,12 @@ export function listConversations(
   };
 }
 
+/**
+ * 更新会话标题或置顶状态，并返回最新摘要。
+ * @param id 会话 ID。
+ * @param patch 标题和/或置顶状态。
+ * @returns 更新后的会话或 undefined。
+ */
 export function updateConversation(
   id: string,
   patch: { title?: string; pinned?: boolean },
@@ -173,6 +203,11 @@ export function updateConversation(
   return getConversation(id);
 }
 
+/**
+ * 删除当前学习者的会话及其全部消息。
+ * @param id 会话 ID。
+ * @returns 会话存在并删除成功时为 true。
+ */
 export function deleteConversation(id: string): boolean {
   if (!ownsConversation(id)) return false;
   db.prepare('DELETE FROM messages WHERE conversation_id = ?').run(id);
@@ -180,6 +215,12 @@ export function deleteConversation(id: string): boolean {
   return true;
 }
 
+/**
+ * 向当前学习者的会话追加消息，并同步更新会话时间和可选自动标题。
+ * @param conversationId 会话 ID。
+ * @param input 角色、正文、附件、引用、Agent 和可视化关联。
+ * @returns 新消息记录。
+ */
 export function addMessage(
   conversationId: string,
   input: {
@@ -235,6 +276,12 @@ export function addMessage(
   return db.prepare('SELECT * FROM messages WHERE message_id = ?').get(id) as unknown as Message;
 }
 
+/**
+ * 读取会话中指定角色的最后一条消息。
+ * @param conversationId 会话 ID。
+ * @param role user 或 assistant。
+ * @returns 最新消息或 undefined。
+ */
 export function lastMessageByRole(conversationId: string, role: MessageRole): Message | undefined {
   if (!ownsConversation(conversationId)) return undefined;
   return db
@@ -245,6 +292,11 @@ export function lastMessageByRole(conversationId: string, role: MessageRole): Me
     .get(conversationId, role) as unknown as Message | undefined;
 }
 
+/**
+ * 删除当前学习者会话中的指定消息。
+ * @param messageId 消息 ID。
+ * @returns 是否删除成功。
+ */
 export function deleteMessage(messageId: string): boolean {
   return (
     db
@@ -255,6 +307,12 @@ export function deleteMessage(messageId: string): boolean {
   );
 }
 
+/**
+ * 把可视化记录关联到消息；账号归属由子查询保证。
+ * @param messageId 消息 ID。
+ * @param visualizationId 可视化 ID。
+ * @returns 是否更新成功。
+ */
 export function setMessageVisualization(messageId: string, visualizationId: string): boolean {
   return (
     db
@@ -265,6 +323,12 @@ export function setMessageVisualization(messageId: string, visualizationId: stri
   );
 }
 
+/**
+ * 按时间正序分页读取消息，使用 before 游标向前翻页。
+ * @param conversationId 会话 ID。
+ * @param options 条数上限和上一页消息 ID。
+ * @returns 消息页及下一页游标。
+ */
 export function listMessages(
   conversationId: string,
   options: { limit?: number; before?: string } = {},

@@ -1,3 +1,5 @@
+<!-- 资料库页面：上传文档、查看解析/索引状态、OCR 复核、重解析和删除。 -->
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
@@ -158,6 +160,9 @@ function formatDate(ts: number) {
   });
 }
 
+/**
+ * 加载文档列表并同步 OCR 详情。
+ */
 async function load() {
   loading.value = true;
   try {
@@ -171,6 +176,9 @@ async function load() {
   }
 }
 
+/**
+ * 并行读取处于 OCR 状态文档的任务详情。
+ */
 async function loadOcrDetails() {
   const targets = docs.value.filter((doc) =>
     ['ocr_queued', 'ocr_running', 'needs_review'].includes(doc.status),
@@ -191,6 +199,9 @@ async function loadOcrDetails() {
   ocrDetails.value = next;
 }
 
+/**
+ * 在存在活动 OCR 任务时定时刷新进度，任务结束后停止轮询。
+ */
 async function pollOcr() {
   if (!hasRunningOcr.value) return;
   try {
@@ -202,6 +213,10 @@ async function pollOcr() {
   }
 }
 
+/**
+ * 重新排队失败或低质量的 OCR 任务。
+ * @param doc 文档。
+ */
 async function retryOcr(doc: DocumentItem) {
   const next = new Set(retryingOcr.value);
   next.add(doc.document_id);
@@ -221,6 +236,10 @@ async function retryOcr(doc: DocumentItem) {
   }
 }
 
+/**
+ * 打开 OCR 复核面板，优先定位第一个待确认或低置信页面。
+ * @param doc 文档。
+ */
 async function openReview(doc: DocumentItem) {  try {
     const detail = await api.ocrDetail(doc.document_id);
     if (!detail.job) {
@@ -272,6 +291,10 @@ function reviewPageLabel(page: OcrPageItem) {
   return `第 ${page.page} 页 · ${status} · ${Math.round(page.confidence * 100)}%`;
 }
 
+/**
+ * 保存当前页修订文本；confirm 为 true 时同时确认页面。
+ * @param confirm 是否确认页面。
+ */
 async function saveReviewPage(confirm: boolean) {
   const doc = reviewDoc.value;
   const page = currentReviewPage.value;
@@ -326,6 +349,9 @@ async function confirmReview() {
   }
 }
 
+/**
+ * 上传单个或多个文档并展示逐项结果，刷新列表后继续 OCR 轮询。
+ */
 async function upload() {
   const files = fileList.value.flatMap((f) => (f.raw ? [f.raw] : []));
   if (files.length === 0) return;
@@ -354,11 +380,11 @@ async function upload() {
     const res = await fetch('/api/documents', { method: 'POST', body: form });
     const data = await res.json();
     if (res.status === 207) {
-      const results = data.results as { filename: string; status: string; message?: string }[];
+      const results = data.results as { filename: string; status: string; message?: string; quality_action?: string }[];
       const failed = results.filter((r) => r.status === 'failed');
       message.value = failed.length
         ? failed.map((r) => `${r.filename}：${r.message ?? '上传失败'}`).join('；')
-        : `${results.length} 个文件已解析，正在向量化`;
+        : `${results.length} 个文件已解析，质检通过的已自动入库，待复核/隔离的需管理员处理`;
       ElMessage.success(`${results.length - failed.length} 个文件已接收`);
     } else if (!res.ok) {
       throw new Error(data.message ?? data.error ?? '上传失败');
@@ -366,8 +392,17 @@ async function upload() {
       message.value = `检测到图片型 PDF（${data.ocr_pages ?? 0} 页）：扫描件将进行 OCR，需几分钟，完成后可在这里查看进度与低置信页校对。`;
       ElMessage.success('扫描件已进入 OCR 队列');
     } else {
-      message.value = `${data.filename} 解析成功，${data.chunk_count} 个切片，正在向量化…`;
-      ElMessage.success('文件已解析，后台开始向量化');
+      const action = data.quality_action as string | undefined;
+      const hint =
+        action === 'pass'
+          ? '质量门通过，已自动发布并建向量'
+          : action === 'review'
+            ? '质量分待复核，管理员发布后建向量'
+            : action === 'quarantine'
+              ? '质量分偏低已隔离，管理员处理后可发布'
+              : '已解析，等待质量门处理';
+      message.value = `${data.filename} 解析成功，${data.chunk_count} 个切片，${hint}`;
+      ElMessage.success(action === 'pass' ? '文件已解析并入库' : '文件已解析，等待治理处理');
     }
     fileList.value = [];
     await load();
@@ -408,6 +443,10 @@ function relativePath(file: File): string {
   return item.webkitRelativePath || file.name;
 }
 
+/**
+ * 批量上传文件夹内受支持的文件，并保留相对路径作为来源目录。
+ * @param items 文件夹内文件。
+ */
 async function uploadFolderFiles(items: FolderFile[]) {
   const accepted = items.filter((item) => {
     const index = item.file.name.lastIndexOf('.');
@@ -462,7 +501,7 @@ async function uploadFolderFiles(items: FolderFile[]) {
     }
     message.value = failures.length
       ? `${uploaded} 个文件已接收；${failures.length} 个失败：${failures.slice(0, 4).join('；')}`
-      : `${uploaded} 个文件已接收${skipped ? `（忽略 ${skipped} 个不支持的文件）` : ''}，正在解析与向量化`;
+      : `${uploaded} 个文件已接收${skipped ? `（忽略 ${skipped} 个不支持的文件）` : ''}，正在解析与质检`;
     if (uploaded > 0) ElMessage.success(`${uploaded} 个文件已接收`);
     else ElMessage.error(message.value);
     await load();
@@ -513,6 +552,10 @@ function readEntry(entry: FsEntry, base: string, output: FolderFile[]): Promise<
   return Promise.resolve();
 }
 
+/**
+ * 处理拖拽文件夹，递归读取文件并触发批量上传。
+ * @param event 拖拽事件。
+ */
 async function onFolderDrop(event: DragEvent) {
   const items = Array.from(
     { length: event.dataTransfer?.items.length ?? 0 },
@@ -532,6 +575,10 @@ async function onFolderDrop(event: DragEvent) {
   await uploadFolderFiles(output);
 }
 
+/**
+ * 对已解析文档重新执行向量索引，并刷新状态。
+ * @param doc 文档。
+ */
 async function reindex(doc: DocumentItem) {
   const next = new Set(reindexing.value);
   next.add(doc.document_id);
@@ -554,6 +601,10 @@ async function reindex(doc: DocumentItem) {
   }
 }
 
+/**
+ * 确认后删除文档、切片与关联文件。
+ * @param doc 文档。
+ */
 async function remove(doc: DocumentItem) {
   try {
     const res = await fetch(`/api/documents/${doc.document_id}`, { method: 'DELETE' });
@@ -591,7 +642,7 @@ onBeforeUnmount(() => {
         <div class="panel-head">
           <div>
             <h2 class="panel-title">上传资料</h2>
-            <p class="panel-sub">解析后自动切分并写入向量库</p>
+            <p class="panel-sub">解析、清洗、质检后按质量门自动发布；待复核/隔离资料由管理员处理</p>
           </div>
         </div>
         <div class="panel-body">

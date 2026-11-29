@@ -34,6 +34,11 @@ interface Row {
   created_at: number;
 }
 
+/**
+ * 校验客户端幂等键格式，拒绝过短、过长或含非法字符的值。
+ * @param raw 请求体中的原始值。
+ * @returns 可安全落库的 ID；非法时返回 null。
+ */
 export function normalizeRequestId(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const id = raw.trim();
@@ -61,6 +66,11 @@ export type IdempotencyLookup =
   | { status: 'processing' }
   | { status: 'done'; response: IdempotentResponse; conversationId: string };
 
+/**
+ * 查询幂等记录并处理超过窗口的 processing 记录和损坏 JSON。
+ * @param requestId 已规范化的客户端请求 ID。
+ * @returns none/processing/done 及已完成响应。
+ */
 export function lookupIdempotency(requestId: string): IdempotencyLookup {
   const row = read(requestId);
   if (!row) return { status: 'none' };
@@ -100,6 +110,12 @@ export function beginIdempotency(requestId: string): boolean {
   );
 }
 
+/**
+ * 把处理中记录原子地更新为完成态，供后续断线重放。
+ * @param requestId 客户端请求 ID。
+ * @param conversationId 最终会话 ID。
+ * @param response 可重放的完整响应快照。
+ */
 export function completeIdempotency(
   requestId: string,
   conversationId: string,
@@ -120,6 +136,14 @@ export function failIdempotency(requestId: string): void {
   ).run(currentLearnerId(), requestId);
 }
 
+/**
+ * 按原请求模式重放已完成响应：非流式补 trace_id，流式按事件顺序重发。
+ * @param c Hono 上下文。
+ * @param response 已保存的响应快照。
+ * @param stream 客户端是否请求 SSE。
+ * @param traceId 本次重放的新 trace id。
+ * @returns JSON 或 SSE Response。
+ */
 export function replayIdempotent(
   c: Context,
   response: IdempotentResponse,

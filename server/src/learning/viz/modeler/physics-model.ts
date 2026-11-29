@@ -1,5 +1,14 @@
+/**
+ * 物理示意图建模器：把受力、电路或运动示意转换为基础图元场景。
+ */
+
 import { clampText, normalizeText, round, type ModeledVisualization } from './core.ts';
 
+/**
+ * 生成打印机进纸机构示意图。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelPaperFeed(question: string): ModeledVisualization | null {
   if (!/打印机|进纸|搓纸|滚轮|摩擦片/.test(question)) return null;
   const text = normalizeText(question);
@@ -34,6 +43,11 @@ function modelPaperFeed(question: string): ModeledVisualization | null {
   };
 }
 
+/**
+ * 生成斜面受力示意图。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelIncline(question: string): ModeledVisualization | null {
   if (!/斜面|倾角|斜坡|传送带/.test(question)) return null;
   const text = normalizeText(question);
@@ -67,6 +81,11 @@ function modelIncline(question: string): ModeledVisualization | null {
   };
 }
 
+/**
+ * 生成基础电路示意图。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelCircuit(question: string): ModeledVisualization | null {
   if (!/电路|电阻|欧姆|电流|电压|串联|并联/.test(question)) return null;
   const text = normalizeText(question);
@@ -120,6 +139,11 @@ function modelCircuit(question: string): ModeledVisualization | null {
   };
 }
 
+/**
+ * 生成透镜光路示意图。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelLens(question: string): ModeledVisualization | null {
   if (!/透镜|焦距|物距|成像|光路/.test(question)) return null;
   const text = normalizeText(question);
@@ -255,6 +279,11 @@ function modelPlaneGeometry(question: string): ModeledVisualization | null {
   return null;
 }
 
+/**
+ * 生成水平面受力示意图。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelHorizontalForces(question: string): ModeledVisualization | null {
   if (!/受力分析|摩擦力|水平面|水平地面/.test(question)) return null;
   if (!/物体|物块|滑块|木块/.test(question)) return null;

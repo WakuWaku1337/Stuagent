@@ -1,3 +1,5 @@
+<!-- 指标卡片组件：统一展示数值、标签、趋势和辅助说明。 -->
+
 <script setup lang="ts">
 import type { Component } from 'vue';
 

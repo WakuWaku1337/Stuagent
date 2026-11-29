@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证注册、登录、会话、改密和认证限流。
+ */
+
 import './lib/same-origin-fetch.ts';
 
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');

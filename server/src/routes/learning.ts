@@ -1,3 +1,7 @@
+/**
+ * 学习域 HTTP 路由：记忆、错题本、掌握度、题库和练习会话。
+ */
+
 import { Hono } from 'hono';
 import { db } from '../store.ts';
 import { extractBankFromDocument, generateQuiz, listSessions, recommendDifficulty, sessionInfo, startSession, submitSession } from '../learning/quiz.ts';
@@ -10,6 +14,7 @@ import { listChunks } from '../store.ts';
 
 const learning = new Hono();
 
+// 长期记忆。
 learning.get('/memory', (c) => c.json({ memories: listMemories() }));
 learning.post('/memory', async (c) => {
   const body = await c.req.json<{ content?: string; type?: string }>().catch(() => null);
@@ -22,6 +27,7 @@ learning.delete('/memory/:id', (c) => {
   return c.json({ deleted: c.req.param('id') });
 });
 
+// 错题本与 SM-2 复习。
 learning.get('/wrongbook', (c) => {
   const dueOnly = c.req.query('due') === '1';
   const records = listWrongRecords(currentLearnerId(), dueOnly).map((r) => ({
@@ -44,6 +50,7 @@ learning.delete('/wrongbook/:id', (c) => {
   return c.json({ deleted: c.req.param('id') });
 });
 
+// 掌握度与练习难度推荐。
 learning.get('/mastery', (c) => {
   const rows = listMastery(currentLearnerId());
   return c.json({
@@ -62,6 +69,7 @@ learning.get('/quiz/difficulty', (c) => {
   });
 });
 
+// 练习生成、作答与会话历史。
 learning.post('/quiz/generate', async (c) => {
   const body = await c.req
     .json<{ knowledge_point?: string; difficulty?: string; count?: number; subject?: string }>()
@@ -115,6 +123,7 @@ learning.post('/quiz/answer', async (c) => {
 
 learning.get('/quiz/sessions', (c) => c.json({ sessions: listSessions() }));
 
+// 题库浏览与资料提取。
 learning.get('/bank', (c) => c.json({ banks: listBanks(), questions: listQuestions({ limit: 200 }).map(publicQuestion) }));
 
 learning.post('/bank/extract', async (c) => {
@@ -129,6 +138,7 @@ learning.post('/bank/extract', async (c) => {
   }
 });
 
+// 限时模拟考试。
 learning.post('/exam/start', async (c) => {
   const body = await c.req
     .json<{ bank_id?: string; subject?: string; count?: number; duration_min?: number }>()

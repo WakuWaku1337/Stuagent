@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证索引、混合召回、精排和引用结果。
+ */
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 

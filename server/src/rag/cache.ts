@@ -1,3 +1,7 @@
+/**
+ * RAG 语义缓存：缓存检索结果，并在文档或账号数据变化时失效。
+ */
+
 import { currentLearnerId } from '../learning/context.ts';
 
 interface CacheEntry {
@@ -26,6 +30,14 @@ function cosine(a: number[], b: number[]): number {
   return na > 0 && nb > 0 ? dot / Math.sqrt(na * nb) : 0;
 }
 
+/**
+ * 按查询向量相似度读取 RAG 语义缓存。
+ * @param vector 查询向量。
+ * @param subject 学科过滤。
+ * @param topK 结果条数。
+ * @param learnerId 账号作用域。
+ * @returns 缓存结果或 null。
+ */
 export function getSemanticCache<T>(
   vector: number[],
   subject: string | undefined,
@@ -45,6 +57,14 @@ export function getSemanticCache<T>(
   return best ? (best.entry.result as T) : null;
 }
 
+/**
+ * 写入查询向量与检索结果，并按容量淘汰旧项。
+ * @param vector 查询向量。
+ * @param subject 学科。
+ * @param topK 条数。
+ * @param result 检索结果。
+ * @param learnerId 账号作用域。
+ */
 export function putSemanticCache<T>(
   vector: number[],
   subject: string | undefined,
@@ -62,6 +82,10 @@ export function putSemanticCache<T>(
   if (entries.length > MAX_ENTRIES) entries.splice(0, entries.length - MAX_ENTRIES);
 }
 
+/**
+ * 清空指定学习者的 RAG 语义缓存。
+ * @param learnerId 账号作用域。
+ */
 export function invalidateRagCache(learnerId = currentLearnerId()): void {
   stores.delete(learnerId);
 }

@@ -1,3 +1,5 @@
+<!-- 注册页面：收集账号信息并处理开放注册/关闭注册状态。 -->
+
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -17,6 +19,9 @@ const form = reactive({
 const submitting = ref(false);
 const message = ref('');
 
+/**
+ * 提交注册并自动进入登录态。
+ */
 async function submit(): Promise<void> {
   message.value = '';
   if (!/^[A-Za-z0-9_-]{3,32}$/.test(form.username.trim())) {

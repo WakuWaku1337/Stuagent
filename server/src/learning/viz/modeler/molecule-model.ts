@@ -1,3 +1,7 @@
+/**
+ * 分子结构建模器：生成 XYZ/SDF/MOL 数据及展示样式。
+ */
+
 import { clampText, normalizeText, round, type ModeledVisualization } from './core.ts';
 
 interface MoleculeData {
@@ -155,6 +159,11 @@ function xyzData(molecule: MoleculeData): string {
   return `${lines.join('\n')}\n`;
 }
 
+/**
+ * 识别常见分子名称并生成 XYZ 数据与分子样式。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelMolecule(question: string): ModeledVisualization | null {
   const text = normalizeText(question).toLowerCase();
   const formulaMatch = normalizeText(question).match(/\b([A-Z][a-z]?\d*){2,}\b/);
@@ -177,6 +186,11 @@ function modelMolecule(question: string): ModeledVisualization | null {
   };
 }
 
+/**
+ * 识别晶体结构描述并生成可展示的分子/晶格数据。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelCrystal(question: string): ModeledVisualization | null {
   const text = normalizeText(question);
   if (!/氯化钠|nacl|晶体/.test(text)) return null;

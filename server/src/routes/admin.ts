@@ -1,3 +1,7 @@
+/**
+ * 管理端 HTTP 路由：账号管理、审计日志和上线前系统检查。
+ */
+
 import { Hono, type Context } from 'hono';
 import { readdir, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -16,6 +20,7 @@ import {
 } from '../auth/service.ts';
 import { currentUser, requireAdmin, secureCookie } from '../auth/middleware.ts';
 import { dbPath } from '../store.ts';
+import { getUserModelState } from '../settings/store.ts';
 
 const admin = new Hono();
 admin.use('*', requireAdmin);
@@ -27,7 +32,15 @@ function errorResponse(c: Context, error: unknown) {
   return c.json({ code: 'ADMIN_ERROR', error: error instanceof Error ? error.message : String(error) }, 500);
 }
 
-admin.get('/users', (c) => c.json({ users: listUsers() }));
+// 账号列表、建号、修改与密码重置。
+admin.get('/users', (c) =>
+  c.json({
+    users: listUsers().map((user) => {
+      const state = getUserModelState(user.user_id);
+      return { ...user, model_configured: state.configured, has_key: state.hasKey };
+    }),
+  }),
+);
 
 admin.post('/users', async (c) => {
   const actor = currentUser(c)!;
@@ -103,6 +116,7 @@ admin.post('/users/:id/reset-password', async (c) => {
   }
 });
 
+// 审计日志与上线前系统检查。
 admin.get('/audit', (c) => c.json({ events: listAuthEvents(Number(c.req.query('limit') ?? 100)) }));
 
 admin.get('/system-check', async (c) => {

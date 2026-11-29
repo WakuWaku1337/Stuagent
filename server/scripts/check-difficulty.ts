@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证基于掌握度的练习难度推荐。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

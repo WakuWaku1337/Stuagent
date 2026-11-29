@@ -1,3 +1,7 @@
+/**
+ * VizDocument v2 严格校验器：检查表达式、视口、场景结构、样式禁用字段和类型一致性。
+ */
+
 import { compileExpression, collectVariables, parseExpression } from '../expression';
 import {
   VizPlanError,
@@ -546,6 +550,12 @@ function validateDiagramScene(raw: unknown, path: string): DiagramScene {
   return { elements };
 }
 
+/**
+ * VizDocument v2 的唯一入口校验：复制输入、检查顶层契约，再按 kind 分派到对应场景校验器。
+ * @param raw 模型输出、预置模板或旧数据转换得到的未知值。
+ * @returns 规范化后的强类型 VizDocumentV2。
+ * @throws {VizPlanError} 任一字段不合规时抛出带路径和诊断码的错误。
+ */
 export function validateVizDocument(raw: unknown): VizDocumentV2 {
   if (!isRecord(raw)) fail('VIZ_SPEC_INVALID', 'spec 必须是对象');
   const doc = JSON.parse(JSON.stringify(raw)) as Record<string, unknown>;

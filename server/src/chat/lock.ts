@@ -1,3 +1,7 @@
+/**
+ * 会话级互斥锁：保证同一对话同一时刻只有一个生成任务，并通过超时判断自动清理陈旧锁。
+ */
+
 import { AGENT_WALL_CLOCK_MS } from '../config.ts';
 
 interface LockEntry {
@@ -5,6 +9,9 @@ interface LockEntry {
   startedAt: number;
 }
 
+/**
+ * 同一会话已有生成任务时返回的业务错误，HTTP 层映射为 409。
+ */
 export class ConversationBusyError extends Error {
   readonly code = 'CONVERSATION_BUSY';
 
@@ -44,6 +51,11 @@ export function acquireConversationLock(
   };
 }
 
+/**
+ * 只读检查会话是否仍被有效锁占用，并顺手清除陈旧锁。
+ * @param conversationId 会话 ID。
+ * @returns 正在生成时为 true。
+ */
 export function isConversationBusy(conversationId: string): boolean {
   const existing = locks.get(conversationId);
   if (!existing) return false;
@@ -54,6 +66,9 @@ export function isConversationBusy(conversationId: string): boolean {
   return true;
 }
 
+/**
+ * 返回当前进程内的有效锁数量，供健康检查和测试使用。
+ */
 export function conversationLockCount(): number {
   return locks.size;
 }

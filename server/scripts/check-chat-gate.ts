@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证聊天并发门限、排队和 CHAT_BUSY 行为。
+ */
+
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';

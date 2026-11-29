@@ -1,3 +1,7 @@
+/**
+ * 自动可视化编排：判断是否需要作图，调用建模、严格校验和渲染，返回统一可视化结果。
+ */
+
 import { Type } from 'typebox';
 import { defineTool } from '@earendil-works/pi-coding-agent';
 import { modelVisualization } from './visualize-modeler.ts';
@@ -14,6 +18,12 @@ import { VizPlanError } from '../../../shared/viz/types.ts';
 export const AUTO_VISUALIZE_PATTERN =
   /函数|图像|图象|抛物线|椭圆|双曲线|正弦|余弦|三角函数|勾股|直角三角形|正方形|三角形|矩形|平行四边形|梯形|立体|正方体|长方体|棱锥|棱柱|圆柱|圆锥|球体|截面|分子|甲烷|晶体|键角|受力|摩擦力|斜面|电路|欧姆|光路|透镜|焦距|细胞|细胞器|地形|等高线|数形结合|打印机|进纸|滚轮|摩擦片/;
 
+/**
+ * 根据数学/理科关键词和是否带图判断是否自动触发作图，避免普通问答产生无意义可视化。
+ * @param message 用户问题。
+ * @param hasImages 是否附带图片。
+ * @returns 需要自动作图时为 true。
+ */
 export function shouldAutoVisualize(message: string, hasImages: boolean): boolean {
   return hasImages || AUTO_VISUALIZE_PATTERN.test(message);
 }
@@ -128,6 +138,10 @@ export async function generateVisualization(input: {
   return null;
 }
 
+/**
+ * 创建 Agent 可调用的可视化工具，复用同一生成与持久化链路。
+ * @returns Pi 工具定义。
+ */
 export function createVisualizeTool() {
   return defineTool({
     name: 'visualize_generate',

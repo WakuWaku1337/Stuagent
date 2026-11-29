@@ -1,3 +1,7 @@
+/**
+ * 基准脚本：测量 RAG 冷/热延迟、缓存命中以及聊天 TTFT/P95。
+ */
+
 import './lib/same-origin-fetch.ts';
 
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');

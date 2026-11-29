@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证会话固定模型 Key 的选择与失效行为。
+ */
+
 import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -75,12 +79,12 @@ process.env.AGENT_MAX_CONCURRENT_PER_USER = '10';
 process.env.AGENT_QUEUE_WAIT_MS = '1000';
 
 const { db } = await import('../src/store.ts');
-const { saveApiKey } = await import('../src/settings/store.ts');
+const { saveApiKey, SYSTEM_SCOPE } = await import('../src/settings/store.ts');
 const { chat, resetPiRuntime } = await import('../src/pi.ts');
 
 try {
-  const keyA = saveApiKey('env', '测试 A', 'key-a');
-  const keyB = saveApiKey('env', '测试 B', 'key-b');
+  const keyA = saveApiKey('env', '测试 A', 'key-a', SYSTEM_SCOPE);
+  const keyB = saveApiKey('env', '测试 B', 'key-b', SYSTEM_SCOPE);
   report(Boolean(keyA.key_id && keyB.key_id), 'two extra provider keys saved');
 
   resetPiRuntime();

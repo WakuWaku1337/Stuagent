@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证两个账号之间的学习数据与媒体隔离。
+ */
+
 import './lib/same-origin-fetch.ts';
 
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');

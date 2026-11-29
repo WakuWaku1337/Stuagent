@@ -1,3 +1,7 @@
+/**
+ * 可视化持久化与统一读取：负责旧/新格式校验、CRUD 和兼容视图转换。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { db } from '../store.ts';
 import { deleteLegacyCourseware, getLegacyCourseware, listLegacyCourseware } from '../courseware/legacy.ts';
@@ -351,6 +355,12 @@ function validateShapeSpec(spec: Record<string, unknown>) {
   }
 }
 
+/**
+ * 按可视化类型校验旧版 spec，并确保表达式可解析、数据引用完整。
+ * @param type 可视化类型。
+ * @param raw 未知 spec。
+ * @returns 规范化后的 spec。
+ */
 export function validateVisualizationSpec(type: VisualizationType, raw: unknown): Record<string, unknown> {
   if (!VISUALIZATION_TYPES.includes(type)) {
     throw new VisualizationError('VIZ_TYPE_INVALID', `不支持的可视化类型：${type}`);
@@ -392,6 +402,11 @@ function toVisualization(row: VisualizationRow): Visualization {
     diagnostics,
   };
 }
+/**
+ * 列出当前学习者的可视化记录。
+ * @param type 可选类型过滤。
+ * @returns 可视化列表。
+ */
 export function listVisualizations(type?: VisualizationType): Visualization[] {
   const learnerId = currentLearnerId();
   if (type) {
@@ -412,6 +427,11 @@ export function listVisualizations(type?: VisualizationType): Visualization[] {
   ).map(toVisualization);
 }
 
+/**
+ * 读取当前学习者的可视化记录。
+ * @param id 可视化 ID。
+ * @returns 可视化详情或 undefined。
+ */
 export function getVisualization(id: string): Visualization | undefined {
   const row = db
     .prepare(
@@ -437,6 +457,11 @@ function validateDocumentForType(type: VisualizationType, raw: unknown): VizDocu
   }
 }
 
+/**
+ * 写入可视化记录；v2 文档会先走严格校验，旧格式保存前做兼容校验。
+ * @param input 类型、标题、spec、来源和 schema 版本。
+ * @returns 新建的可视化记录。
+ */
 export function createVisualization(input: {
   type: VisualizationType;
   title: string;
@@ -475,6 +500,11 @@ export function createVisualization(input: {
   }
   return getVisualization(id)!;
 }
+/**
+ * 删除当前学习者的旧版可视化记录。
+ * @param id 可视化 ID。
+ * @returns 是否删除成功。
+ */
 export function deleteVisualization(id: string): boolean {
   return (
     db
@@ -494,6 +524,11 @@ function toUnified(row: VisualizationRow): UnifiedVisualization {
   return { ...base, kind: row.source === 'preset' ? 'preset' : 'generated' };
 }
 
+/**
+ * 把新旧可视化记录统一转换为前端可消费的视图。
+ * @param type 可选类型过滤。
+ * @returns 统一可视化列表。
+ */
 export function listUnifiedVisualizations(type?: VisualizationType): UnifiedVisualization[] {
   const items = listVisualizations(type).map((item) => ({
     ...item,
@@ -513,6 +548,11 @@ export function listUnifiedVisualizations(type?: VisualizationType): UnifiedVisu
   return [...items, ...legacy].sort((a, b) => b.created_at - a.created_at).slice(0, 80);
 }
 
+/**
+ * 读取单条记录并转换为统一视图。
+ * @param id 可视化 ID。
+ * @returns 统一可视化或 undefined。
+ */
 export function getUnifiedVisualization(id: string): UnifiedVisualization | undefined {
   const row = db
     .prepare(
@@ -534,6 +574,11 @@ export function getUnifiedVisualization(id: string): UnifiedVisualization | unde
   };
 }
 
+/**
+ * 删除统一视图对应的可视化记录。
+ * @param id 可视化 ID。
+ * @returns 是否删除成功。
+ */
 export function deleteUnifiedVisualization(id: string): boolean {
   return deleteVisualization(id) || deleteLegacyCourseware(id);
 }

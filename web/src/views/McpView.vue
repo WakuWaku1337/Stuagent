@@ -1,3 +1,5 @@
+<!-- MCP 管理页面：配置服务、测试连接、查看工具并控制授权/确认。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { Connection, Delete, EditPen, Plus, Refresh } from '@element-plus/icons-vue';
@@ -84,6 +86,9 @@ function replaceServer(server: McpServerView) {
   else servers.value.push(server);
 }
 
+/**
+ * 加载 MCP 服务和工具授权状态。
+ */
 async function load() {
   loading.value = true;
   errorMessage.value = '';
@@ -129,6 +134,9 @@ function openEdit(server: McpServerView) {
   dialogOpen.value = true;
 }
 
+/**
+ * 创建或更新 MCP 服务配置。
+ */
 async function submit() {
   const name = form.name.trim();
   if (!name) {
@@ -184,6 +192,10 @@ async function submit() {
   }
 }
 
+/**
+ * 测试 MCP 服务连通性并更新状态。
+ * @param server 目标服务。
+ */
 async function runTest(server: McpServerView) {
   testingId.value = server.server_id;
   try {
@@ -198,6 +210,11 @@ async function runTest(server: McpServerView) {
   }
 }
 
+/**
+ * 启用或停用 MCP 服务。
+ * @param server 目标服务。
+ * @param value 开关值。
+ */
 async function toggleEnabled(server: McpServerView, value: string | number | boolean) {
   try {
     const { server: updated } = await updateMcpServer(server.server_id, { enabled: Boolean(value) });
@@ -227,6 +244,12 @@ async function remove(server: McpServerView) {
   }
 }
 
+/**
+ * 授权或撤销单个工具。
+ * @param server 目标服务。
+ * @param tool 工具。
+ * @param value 开关值。
+ */
 async function toggleTool(server: McpServerView, tool: McpToolInfo, value: string | number | boolean) {
   const key = `${server.server_id}:${tool.name}`;
   togglingTool.value = key;
@@ -240,6 +263,11 @@ async function toggleTool(server: McpServerView, tool: McpToolInfo, value: strin
   }
 }
 
+/**
+ * 确认有副作用的工具。
+ * @param server 目标服务。
+ * @param tool 工具。
+ */
 async function confirmTool(server: McpServerView, tool: McpToolInfo) {
   const key = `${server.server_id}:${tool.name}`;
   try {

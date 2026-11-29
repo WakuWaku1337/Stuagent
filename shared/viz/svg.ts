@@ -1,3 +1,7 @@
+/**
+ * 笛卡尔场景 SVG 渲染器：把编译后的曲线、区域和标注绘制为可嵌入 HTML 的 SVG。
+ */
+
 import type { CartesianRenderModel, RenderCurve, RenderRegion } from './types';
 
 export interface SvgRenderOptions {

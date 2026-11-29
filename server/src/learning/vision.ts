@@ -1,3 +1,7 @@
+/**
+ * 视觉模型调用封装：把图片和提示词发送给模型，并解析结构化 JSON 结果。
+ */
+
 import { callLlm, parseJson } from './llm.ts';
 
 interface VisionOptions {

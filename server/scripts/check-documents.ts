@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证文档上传、解析、索引和删除流程。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,14 +62,18 @@ try {
     { subject: '数学', sourcePath: '数学/函数/lesson2.md' },
   );
   report(
-    first.status === 'parsed' && first.source_path === '数学/函数/lesson1.txt',
+    ['parsed', 'review', 'quarantined'].includes(first.status) &&
+      first.status === (first.quality_action === 'pass' ? 'parsed' : first.quality_action === 'review' ? 'review' : 'quarantined') &&
+      first.source_path === '数学/函数/lesson1.txt',
     'ingest first folder file',
-    `${first.chunk_count} chunks`,
+    `${first.chunk_count} chunks / ${first.quality_action ?? 'no-action'}`,
   );
   report(
-    second.status === 'parsed' && second.source_path === '数学/函数/lesson2.md',
+    ['parsed', 'review', 'quarantined'].includes(second.status) &&
+      second.status === (second.quality_action === 'pass' ? 'parsed' : second.quality_action === 'review' ? 'review' : 'quarantined') &&
+      second.source_path === '数学/函数/lesson2.md',
     'ingest second folder file',
-    `${second.chunk_count} chunks`,
+    `${second.chunk_count} chunks / ${second.quality_action ?? 'no-action'}`,
   );
 
   const doc = getDocument(first.document_id!);

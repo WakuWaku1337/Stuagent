@@ -1,17 +1,23 @@
+/**
+ * LLM 调用封装：消息裁剪、OpenAI 兼容请求、JSON 输出、错误归一和连通性测试。
+ */
+
 import type { ProviderModel, ReasoningLevel } from '../settings/providers.ts';
 import { findProvider, modelForScenario, modelOrDefault } from '../settings/providers.ts';
 import {
+  getAccountSettings,
   getKeySecret,
-  getScenarioParams,
-  getSettings,
   keyAvailabilityMessage,
   markKeyFailure,
   markKeySuccess,
   markKeyUsed,
   resolveApiKeys,
+  SYSTEM_SCOPE,
   type ResolvedKey,
 } from '../settings/store.ts';
-import { recordUsage } from '../usage/store.ts';
+import { ModelNotConfiguredError } from '../settings/errors.ts';
+import { assertBaseUrlAllowed, safeFetch } from '../settings/url-guard.ts';
+import { assertWithinBudget, recordUsage } from '../usage/store.ts';
 import { LLM_KEY_MAX_ATTEMPTS } from '../config.ts';
 
 export type LlmRole = 'system' | 'user' | 'assistant';
@@ -39,6 +45,8 @@ export interface LlmCallOptions {
   provider?: string;
   model?: string;
   baseUrl?: string;
+  /** 账号作用域；不传则取当前请求账号。 */
+  scope?: string;
 }
 
 export interface LlmUsage {
@@ -192,7 +200,7 @@ async function callOpenAICompatible(input: {
   }
   if (input.json) body.response_format = { type: 'json_object' };
 
-  const res = await fetch(`${normalizeBaseUrl(input.baseUrl)}/chat/completions`, {
+  const res = await safeFetch(`${normalizeBaseUrl(input.baseUrl)}/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -263,7 +271,7 @@ async function callAnthropic(input: {
       : { temperature: input.temperature, top_p: input.topP }),
     ...(system ? { system: input.json ? `${system}\n\n只输出 JSON，不要 markdown 代码围栏。` : system } : {}),
   };
-  const res = await fetch(`${normalizeBaseUrl(input.baseUrl)}/messages`, {
+  const res = await safeFetch(`${normalizeBaseUrl(input.baseUrl)}/messages`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -306,8 +314,16 @@ async function executeOnce(input: {
   return callOpenAICompatible({ ...input, maxTokens });
 }
 
+/**
+ * 统一模型调用入口：选择场景参数、按候选 Key 重试、记录用量并归一 OpenAI/Anthropic 响应。
+ * @param options 消息、场景、温度、JSON 模式和取消信号等。
+ * @returns 文本、原始响应、用量与生效模型信息。
+ */
 export async function callLlm(options: LlmCallOptions): Promise<LlmResult> {
-  const settings = getSettings();
+  const settings = getAccountSettings(options.scope);
+  if (settings.source === 'none' || !settings.configured) {
+    throw new ModelNotConfiguredError();
+  }
   const providerId = options.provider ?? settings.provider;
   const provider = findProvider(providerId);
   if (!provider) throw new Error(`Provider 不存在：${providerId}`);
@@ -315,17 +331,25 @@ export async function callLlm(options: LlmCallOptions): Promise<LlmResult> {
   const modelId = modelForScenario(providerId, scenario, options.model ?? settings.model);
   const model = modelOrDefault(providerId, modelId);
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? settings.baseUrl ?? provider.baseUrl);
-  const scenarioParams = getScenarioParams(scenario);
-  const temperature = options.temperature ?? scenarioParams.temperature;
-  const topP = options.topP ?? scenarioParams.topP;
-  const maxTokens = options.maxTokens ?? scenarioParams.maxTokens;
+  const effectiveBaseUrl = await assertBaseUrlAllowed(
+    providerId,
+    baseUrl,
+    settings.source === 'platform' ? SYSTEM_SCOPE : settings.scope,
+  );
+  const override = settings.scenarioParams[scenario] ?? {};
+  const temperature = options.temperature ?? override.temperature ?? settings.temperature;
+  const topP = options.topP ?? override.topP ?? settings.topP;
+  const maxTokens = options.maxTokens ?? override.maxTokens ?? settings.maxTokens;
   const reasoning = options.reasoning ?? settings.reasoning;
-  const messages = fitMessages(options.messages, scenarioParams.contextLength);
+  const messages = fitMessages(options.messages, settings.contextLength);
   const timeoutMs = options.timeoutMs ?? 120_000;
-  const keys = resolveApiKeys(providerId, { keyId: options.keyId });
+  assertWithinBudget(settings.keyScope);
+  const keys = resolveApiKeys(providerId, { keyId: options.keyId, userId: settings.keyScope });
   const usable = keys.filter((key) => options.keyId || !key.cooldownUntil);
   if (usable.length === 0) {
-    throw new Error(keyAvailabilityMessage(providerId) || '没有可用的 API Key');
+    throw new ModelNotConfiguredError(
+      keyAvailabilityMessage(providerId, settings.keyScope) || '没有可用的 API Key',
+    );
   }
 
   let lastError: Error | null = null;
@@ -340,7 +364,7 @@ export async function callLlm(options: LlmCallOptions): Promise<LlmResult> {
       const result = await executeOnce({
         providerId,
         providerApi: provider.api,
-        baseUrl,
+        baseUrl: effectiveBaseUrl,
         apiKey: key.apiKey,
         model,
         messages,
@@ -408,11 +432,22 @@ export async function callLlm(options: LlmCallOptions): Promise<LlmResult> {
 
 export interface ChatJsonOptions extends Omit<LlmCallOptions, 'messages' | 'json'> {}
 
+/**
+ * 调用模型并解析 JSON，供路由、出题、分析和可视化等结构化场景使用。
+ * @param messages 对话消息。
+ * @param options 场景和取消等选项。
+ * @returns 解析后的 JSON 对象。
+ */
 export async function chatJson<T>(messages: LlmMessage[], options: ChatJsonOptions = {}): Promise<T> {
   const result = await callLlm({ ...options, messages, json: true });
   return parseJson<T>(result.text);
 }
 
+/**
+ * 从模型文本中提取 JSON，兼容 Markdown 代码围栏和前后说明文字。
+ * @param raw 模型原始文本。
+ * @returns 解析结果。
+ */
 export function parseJson<T>(raw: string): T {
   const trimmed = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   try {
@@ -425,25 +460,40 @@ export function parseJson<T>(raw: string): T {
   }
 }
 
+/**
+ * 用最小请求验证 Provider、模型和 Key 是否可用。
+ * @param input 可覆盖 Provider、模型、Base URL 和 Key。
+ * @returns 连通性、延迟和可展示消息。
+ */
 export async function testConnection(input: {
   provider: string;
   model?: string;
   baseUrl?: string;
   apiKey?: string;
   keyId?: string;
+  /** 账号作用域；不传则取当前请求账号。 */
+  scope?: string;
 }): Promise<{ ok: boolean; latencyMs: number; provider: string; model: string; message: string }> {
   const provider = findProvider(input.provider);
   if (!provider) throw new Error('Provider 不存在');
-  const settings = getSettings();
-  const modelId = input.model ?? (settings.provider === provider.id ? settings.model : provider.models[0]?.id);
+  const settings = getAccountSettings(input.scope);
+  const sameProvider = settings.provider === provider.id;
+  const modelId = input.model ?? (sameProvider ? settings.model : provider.models[0]?.id) ?? provider.models[0]?.id;
   if (!modelId) throw new Error('请选择模型');
   const model = modelOrDefault(provider.id, modelId);
-  const baseUrl = normalizeBaseUrl(input.baseUrl ?? provider.baseUrl);
+  const baseUrl = normalizeBaseUrl(
+    input.baseUrl ?? (sameProvider ? settings.baseUrl : provider.baseUrl) ?? provider.baseUrl,
+  );
+  const effectiveBaseUrl = await assertBaseUrlAllowed(
+    provider.id,
+    baseUrl,
+    settings.source === 'platform' ? SYSTEM_SCOPE : settings.scope,
+  );
   let key: ResolvedKey | undefined;
   if (input.apiKey !== undefined && input.apiKey.trim()) {
     key = { key_id: 'test', label: '待保存密钥', apiKey: input.apiKey.trim(), source: 'db', cooldownUntil: null };
   } else if (input.keyId) {
-    const resolved = getKeySecret(input.keyId);
+    const resolved = getKeySecret(input.keyId, settings.keyScope);
     key = {
       key_id: resolved.keyId,
       label: resolved.label,
@@ -451,11 +501,11 @@ export async function testConnection(input: {
       source: resolved.keyId === 'env' ? 'env' : 'db',
       cooldownUntil: null,
     };
-  } else {
-    const keys = resolveApiKeys(provider.id);
+  } else if (settings.source !== 'none' && settings.keyScope) {
+    const keys = resolveApiKeys(provider.id, { userId: settings.keyScope });
     key = keys.find((item) => !item.cooldownUntil) ?? keys[0];
   }
-  if (!key && provider.requiresKey) throw new Error('请先填写 API Key');
+  if (!key && provider.requiresKey) throw new ModelNotConfiguredError('请先填写 API Key');
   const apiKey = key?.apiKey ?? '';
   const started = Date.now();
   const signal = AbortSignal.timeout(30_000);
@@ -463,7 +513,7 @@ export async function testConnection(input: {
     const result = await executeOnce({
       providerId: provider.id,
       providerApi: provider.api,
-      baseUrl,
+      baseUrl: effectiveBaseUrl,
       apiKey,
       model,
       messages: [{ role: 'user', content: '请只回复 OK' }],

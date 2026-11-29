@@ -1,3 +1,7 @@
+/**
+ * 学习工具装配：向 Pi 子智能体提供知识检索、出题、计划、记忆等工具。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { Type } from 'typebox';
 import { defineTool } from '@earendil-works/pi-coding-agent';
@@ -23,6 +27,10 @@ function saveManualQuestion(input: {
   return id;
 }
 
+/**
+ * 装配学习类 Pi 工具，并绑定当前学习上下文。
+ * @returns 工具定义列表。
+ */
 export function createLearningTools() {
   const memoryWrite = defineTool({
     name: 'memory_write',
@@ -219,7 +227,7 @@ export function createLearningTools() {
     name: 'plan_make',
     label: '生成学习计划',
     description:
-      '根据学习目标、可用天数、每日学习时长和当前薄弱点生成学习计划并保存，供学生按日执行。学生提出“制定计划/安排复习”时调用。',
+      '根据学习目标、可用天数、每日学习时长和当前薄弱点生成学习计划并保存，供学生按日执行。学生提出“制定计划/安排复习”时调用。目标与学科冲突时会报错，不会跨学科凑任务。',
     parameters: Type.Object({
       goal: Type.String({ description: '学习目标，例如“两周补完函数基础”' }),
       days: Type.Optional(Type.Number({ description: '计划天数 1-60，默认 7' })),

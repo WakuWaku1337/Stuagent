@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证 S31 相关学习/检索回归场景。
+ */
+
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

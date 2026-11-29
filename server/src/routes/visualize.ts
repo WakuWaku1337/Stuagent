@@ -1,3 +1,7 @@
+/**
+ * 可视化 HTTP 路由：列表、详情、创建、删除和按需生成。
+ */
+
 import { Hono, type Context } from 'hono';
 import {
   VISUALIZATION_TYPES,
@@ -24,6 +28,7 @@ function errorResponse(c: Context, error: unknown) {
   );
 }
 
+// 可视化列表、详情、创建与删除。
 visualize.get('/', (c) => {
   const type = c.req.query('type') as VisualizationType | undefined;
   if (type && !VISUALIZATION_TYPES.includes(type)) {
@@ -96,6 +101,7 @@ visualize.post('/', async (c) => {
   }
 });
 
+// 按题目生成或匹配预置可视化。
 visualize.post('/generate', async (c) => {
   const body = await c.req.json<{ question?: string; subject?: string }>().catch(() => null);
   const question = body?.question?.trim();

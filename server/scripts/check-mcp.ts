@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证 MCP 服务配置、工具发现、授权和调用。
+ */
+
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

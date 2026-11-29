@@ -1,5 +1,14 @@
+/**
+ * 生物结构可视化建模器：把生物题描述转换为可校验的三维部件场景。
+ */
+
 import { clampText, normalizeText, type ModeledVisualization } from './core.ts';
 
+/**
+ * 识别细胞、器官等生物结构描述，生成带标签和颜色的三维部件场景。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelBiology(question: string): ModeledVisualization | null {
   if (!/细胞|细胞器|线粒体|叶绿体|细胞核|细胞膜/.test(question)) return null;
   const text = normalizeText(question);

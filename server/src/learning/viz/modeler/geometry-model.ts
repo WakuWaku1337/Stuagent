@@ -1,3 +1,7 @@
+/**
+ * 立体几何建模器：把几何题转换为点、棱、面及辅助线场景。
+ */
+
 import { clampText, normalizeText, round, type ModeledVisualization } from './core.ts';
 
 interface PointMap {
@@ -5,6 +9,12 @@ interface PointMap {
   ids: Set<string>;
 }
 
+/**
+ * 向点集合去重添加一个三维点，并对坐标做固定精度舍入。
+ * @param map 点集合。
+ * @param id 点名。
+ * @param coord 三维坐标。
+ */
 function addPoint(map: PointMap, id: string, coord: [number, number, number]): void {
   if (!id || map.ids.has(id)) return;
   map.ids.add(id);
@@ -16,6 +26,11 @@ function pointOf(map: PointMap, id: string): [number, number, number] | null {
   return point ? point.coord : null;
 }
 
+/**
+ * 从“P 为 AB 中点”等描述计算并补充中点坐标。
+ * @param text 规范化题目。
+ * @param map 点集合。
+ */
 function parseMidpoints(text: string, map: PointMap): void {
   const re = /([A-Z](?:\d)?)\s*(?:为|是|取)\s*(?:棱)?\s*([A-Z](?:\d)?)\s*([A-Z](?:\d)?)\s*(?:的)?中点/g;
   let match: RegExpExecArray | null;
@@ -26,6 +41,11 @@ function parseMidpoints(text: string, map: PointMap): void {
   }
 }
 
+/**
+ * 从定比分点描述计算分点坐标；比例非法时跳过该句。
+ * @param text 规范化题目。
+ * @param map 点集合。
+ */
 function parseRatioPoints(text: string, map: PointMap): void {
   const re = /([A-Z](?:\d)?)\s*(?:在|为)\s*(?:棱)?\s*([A-Z](?:\d)?)\s*([A-Z](?:\d)?)\s*上[^。;]*?([A-Z](?:\d)?)\s*:\s*([A-Z](?:\d)?)\s*=\s*(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/g;
   let match: RegExpExecArray | null;
@@ -71,6 +91,11 @@ function parseSectionPoints(text: string): string[] {
   return [];
 }
 
+/**
+ * 识别正方体/长方体题并生成顶点、棱和面。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function cubeSpec(question: string): ModeledVisualization | null {
   if (!/正方体|立方体|长方体|棱长/.test(question)) return null;
   const text = normalizeText(question);
@@ -129,6 +154,11 @@ function cubeSpec(question: string): ModeledVisualization | null {
   };
 }
 
+/**
+ * 识别棱锥/棱柱题并生成几何场景。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function pyramidSpec(question: string): ModeledVisualization | null {
   if (!/棱锥/.test(question)) return null;
   const text = normalizeText(question);
@@ -180,6 +210,11 @@ function pyramidSpec(question: string): ModeledVisualization | null {
   };
 }
 
+/**
+ * 识别圆柱、圆锥、球等旋转体题并生成近似线框场景。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function roundBodySpec(question: string): ModeledVisualization | null {
   const text = normalizeText(question);
   const isCylinder = /圆柱/.test(text);
@@ -250,6 +285,11 @@ function roundBodySpec(question: string): ModeledVisualization | null {
   };
 }
 
+/**
+ * 组合几何题型识别、点/辅助线与截面解析，返回统一建模结果。
+ * @param question 题目文本。
+ * @returns 建模结果或 null。
+ */
 function modelGeometry(question: string): ModeledVisualization | null {
   return cubeSpec(question) ?? pyramidSpec(question) ?? roundBodySpec(question);
 }

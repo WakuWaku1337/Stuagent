@@ -1,3 +1,5 @@
+<!-- 实例设置页面：模型、密钥、场景参数、语音和生成参数配置。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
@@ -83,6 +85,10 @@ const reasoningText = computed(
   () => ({ low: '低（节能）', medium: '中（均衡）', high: '高（深度）' })[reasoning.value],
 );
 
+/**
+ * 加载模型设置、Provider 列表和密钥。
+ * @param showMessage 是否显示成功提示。
+ */
 async function load(showMessage = false) {
   loading.value = true;
   errorMessage.value = '';
@@ -126,6 +132,10 @@ function applySettings(model: ModelSettingsInfo) {
   });
 }
 
+/**
+ * 读取指定 Provider 的密钥元信息。
+ * @param providerId Provider ID。
+ */
 async function loadKeys(providerId: string) {
   if (!providerId) {
     keys.value = [];
@@ -151,6 +161,9 @@ async function onProviderChange(providerId: string) {
   await loadKeys(providerId);
 }
 
+/**
+ * 保存 Provider/模型/Base URL/上下文长度。
+ */
 async function saveModel() {
   if (!selectedProvider.value || !selectedModel.value) {
     ElMessage.warning('请选择 Provider 与模型');
@@ -175,6 +188,9 @@ async function saveModel() {
   }
 }
 
+/**
+ * 用当前模型配置做连通性测试。
+ */
 async function testCurrent() {
   if (!selectedProvider.value || !selectedModel.value) {
     ElMessage.warning('请先选择 Provider 与模型');
@@ -215,6 +231,9 @@ async function saveReasoningOnly() {
   }
 }
 
+/**
+ * 保存温度、Top P、最大 token、预算与场景参数。
+ */
 async function saveGeneration() {
   savingGeneration.value = true;
   try {
@@ -245,6 +264,9 @@ function clearScenario(row: ScenarioRow) {
   row.maxTokens = undefined;
 }
 
+/**
+ * 加密保存新 API Key，或更新正在编辑的密钥。
+ */
 async function addKey() {
   if (!selectedProvider.value) return;
   if (!keyForm.value.apiKey.trim()) {
@@ -286,6 +308,10 @@ function cancelEditKey() {
   keyForm.value = { label: '', apiKey: '' };
 }
 
+/**
+ * 测试单个密钥的可用性和延迟。
+ * @param key 密钥元信息。
+ */
 async function testKey(key: ApiKeyInfo) {
   testingKeyId.value = key.key_id;
   keyTestMessage.value = '';
@@ -307,6 +333,10 @@ async function testKey(key: ApiKeyInfo) {
   }
 }
 
+/**
+ * 删除指定 API Key。
+ * @param key 密钥元信息。
+ */
 async function removeKey(key: ApiKeyInfo) {
   try {
     await api.deleteApiKey(key.key_id);
@@ -349,6 +379,14 @@ onMounted(load);
       type="error"
       :closable="false"
       show-icon
+    />
+
+    <el-alert
+      title="此页仅维护平台兜底配置。普通用户请到「我的模型」接入自己的 Key；这里不会显示任何用户的密钥。"
+      type="info"
+      :closable="false"
+      show-icon
+      class="settings-error"
     />
 
     <section class="settings-band">

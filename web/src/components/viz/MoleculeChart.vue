@@ -1,3 +1,5 @@
+<!-- 分子结构组件：用 3Dmol 渲染 XYZ/SDF/MOL 数据。 -->
+
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import * as $3Dmol from '3dmol';
@@ -8,6 +10,9 @@ const host = ref<HTMLDivElement>();
 const error = ref('');
 let viewer: any;
 
+/**
+ * 根据分子格式和样式重建 3Dmol 视图。
+ */
 function build() {
   if (!host.value) return;
   error.value = '';
@@ -34,6 +39,10 @@ function reset() {
   viewer.render();
 }
 
+/**
+ * 导出分子视图 PNG。
+ * @returns Data URL 或 null。
+ */
 async function screenshot(): Promise<string | null> {
   if (!viewer) return null;
   return new Promise((resolve) => {

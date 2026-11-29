@@ -1,3 +1,7 @@
+/**
+ * 模型 API Key 候选排序：结合密钥冷却状态、失败次数与轮转游标，降低连续失败概率。
+ */
+
 export interface KeyCandidate {
   keyId: string;
 }

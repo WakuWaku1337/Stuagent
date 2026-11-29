@@ -1,3 +1,7 @@
+/**
+ * 图片预处理：压缩、缩放并转换上传前的图片格式。
+ */
+
 export interface PreparedImage {
   file: File;
   previewUrl: string;

@@ -1,3 +1,7 @@
+/**
+ * 后台任务队列：串行执行、状态持久化、重试、取消、恢复和事件广播。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { db } from '../store.ts';
@@ -5,8 +9,11 @@ import { generateQuiz, startSession } from '../learning/quiz.ts';
 import { chat } from '../pi.ts';
 import { currentLearnerId, runWithLearner } from '../learning/context.ts';
 import { TASK_RETRY_MAX } from '../config.ts';
+import { detectDocumentConflicts } from '../governance/conflicts.ts';
+import { invalidateRagCache } from '../rag/cache.ts';
+import { invalidateAnswerCache } from '../chat/answer-cache.ts';
 
-export type TaskType = 'quiz' | 'analysis';
+export type TaskType = 'quiz' | 'analysis' | 'governance';
 export type TaskStatus = 'queued' | 'running' | 'done' | 'failed' | 'timeout' | 'cancelled';
 
 export interface TaskRow {
@@ -43,11 +50,21 @@ function update(id: string, patch: Partial<Pick<TaskRow, 'status' | 'result' | '
   );
 }
 
+/**
+ * 广播任务最新状态，供 WebSocket 按学习者推送。
+ * @param id 任务 ID。
+ */
 export function emitTask(id: string) {
   const task = row(id);
   if (task) taskEvents.emit('task', task);
 }
 
+/**
+ * 把任务写入 queued 状态并触发串行队列。
+ * @param type 任务类型。
+ * @param payload 类型相关参数。
+ * @returns 新任务行。
+ */
 export function enqueue(type: TaskType, payload: Record<string, unknown>): TaskRow {
   const id = randomUUID();
   db.prepare(
@@ -58,18 +75,33 @@ export function enqueue(type: TaskType, payload: Record<string, unknown>): TaskR
   return row(id)!;
 }
 
+/**
+ * 列出当前学习者的后台任务。
+ * @param limit 最大条数。
+ * @returns 按创建时间倒序的任务。
+ */
 export function listTasks(limit = 50): TaskRow[] {
   return db
     .prepare('SELECT * FROM tasks WHERE learner_id = ? ORDER BY created_at DESC LIMIT ?')
     .all(currentLearnerId(), limit) as unknown as TaskRow[];
 }
 
+/**
+ * 读取当前学习者的任务。
+ * @param id 任务 ID。
+ * @returns 任务行或 undefined。
+ */
 export function getTask(id: string): TaskRow | undefined {
   return db
     .prepare('SELECT * FROM tasks WHERE task_id = ? AND learner_id = ?')
     .get(id, currentLearnerId()) as unknown as TaskRow | undefined;
 }
 
+/**
+ * 取消排队或运行中的任务；运行任务会触发 AbortSignal。
+ * @param id 任务 ID。
+ * @returns 更新后的任务或 undefined。
+ */
 export function cancelTask(id: string): TaskRow | undefined {
   const task = getTask(id);
   if (!task) return undefined;
@@ -96,6 +128,12 @@ export function recoverTasks(): void {
   setImmediate(() => void drain());
 }
 
+/**
+ * 执行单个后台任务：出题会创建练习会话，分析任务走 Analyst 对话；signal 用于超时取消。
+ * @param task 任务行。
+ * @param signal 取消信号。
+ * @returns 可 JSON 序列化的任务结果。
+ */
 async function execute(task: TaskRow, signal: AbortSignal): Promise<unknown> {
   const payload = JSON.parse(task.payload) as Record<string, unknown>;
   if (task.type === 'quiz') {
@@ -124,9 +162,22 @@ async function execute(task: TaskRow, signal: AbortSignal): Promise<unknown> {
     );
     return { reply: text };
   }
+  if (task.type === 'governance') {
+    const documentId = String(payload.document_id ?? '').trim();
+    if (!documentId) throw new Error('治理任务缺少 document_id');
+    const result = await detectDocumentConflicts(documentId);
+    if (result.created > 0) {
+      invalidateRagCache(task.learner_id);
+      invalidateAnswerCache(task.learner_id);
+    }
+    return result;
+  }
   throw new Error(`未知任务类型: ${task.type}`);
 }
 
+/**
+ * 串行消费 queued 任务；处理 watchdog 超时、失败退避重试、取消与状态广播。
+ */
 async function drain(): Promise<void> {
   if (running) return;
   running = true;
@@ -196,6 +247,9 @@ async function drain(): Promise<void> {
   }
 }
 
+/**
+ * 服务启动时恢复未完成任务并开始消费队列。
+ */
 export function startQueue(): void {
   recoverTasks();
 }

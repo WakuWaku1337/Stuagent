@@ -1,3 +1,5 @@
+<!-- 管理员账号管理页：用户检索、建号、启停、角色/联系方式修改、密码重置和审计。 -->
+
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -65,6 +67,9 @@ function checkType(status: string): 'success' | 'warning' | 'danger' {
   return status === 'pass' ? 'success' : status === 'warn' ? 'warning' : 'danger';
 }
 
+/**
+ * 加载账号列表、审计日志和系统检查。
+ */
 async function load(): Promise<void> {
   loading.value = true;
   try {
@@ -83,6 +88,9 @@ async function load(): Promise<void> {
   }
 }
 
+/**
+ * 重新运行上线自检。
+ */
 async function refreshCheck(): Promise<void> {
   try {
     system.value = await fetchSystemCheck();
@@ -97,6 +105,9 @@ function openCreate(): void {
   createOpen.value = true;
 }
 
+/**
+ * 提交建号表单，并展示临时密码。
+ */
 async function submitCreate(): Promise<void> {
   if (!/^[A-Za-z0-9_-]{3,32}$/.test(createForm.username.trim())) {
     ElMessage.warning('用户名需为 3–32 位字母、数字、下划线或中划线');
@@ -135,6 +146,9 @@ function openEdit(user: AdminUser): void {
   editOpen.value = true;
 }
 
+/**
+ * 保存账号角色、状态和联系方式修改。
+ */
 async function submitEdit(): Promise<void> {
   saving.value = true;
   try {
@@ -155,6 +169,10 @@ async function submitEdit(): Promise<void> {
   }
 }
 
+/**
+ * 启用或停用账号；停用会由服务端撤销会话。
+ * @param user 目标用户。
+ */
 async function toggleStatus(user: AdminUser): Promise<void> {
   const disabling = user.status === 'active';
   try {
@@ -172,6 +190,10 @@ async function toggleStatus(user: AdminUser): Promise<void> {
   }
 }
 
+/**
+ * 管理员重置密码并一次性展示新密码。
+ * @param user 目标用户。
+ */
 async function resetPassword(user: AdminUser): Promise<void> {
   try {
     await ElMessageBox.confirm(`重置 ${user.username} 的密码，旧会话会立即失效。`, '重置密码', {

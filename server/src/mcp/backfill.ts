@@ -35,6 +35,10 @@ function parseJson<T>(raw: string | null, fallback: T): T {
   }
 }
 
+/**
+ * 计算需要补写确认状态的历史 MCP 工具，不执行写入。
+ * @returns 待回填项及原因。
+ */
 export function planMcpConfirmationBackfill(): BackfillItem[] {
   const servers = db
     .prepare('SELECT server_id, name, tools, enabled_tools FROM mcp_servers ORDER BY created_at ASC')
@@ -65,6 +69,11 @@ export function planMcpConfirmationBackfill(): BackfillItem[] {
   return plan;
 }
 
+/**
+ * 在事务中写入回填项。
+ * @param items plan 阶段生成的清单。
+ * @returns 实际写入条数。
+ */
 export function applyMcpConfirmationBackfill(items: BackfillItem[]): number {
   if (items.length === 0) return 0;
   const insert = db.prepare(

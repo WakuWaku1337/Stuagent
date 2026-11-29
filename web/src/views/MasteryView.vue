@@ -1,3 +1,5 @@
+<!-- 掌握度页面：展示知识点概率、薄弱项和建议练习。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -53,10 +55,17 @@ function statusType(item: MasteryItem) {
   return item.mastered ? 'success' : item.percent >= 70 ? 'info' : 'warning';
 }
 
+/**
+ * 跳转到针对指定知识点的练习。
+ * @param item 可选知识点。
+ */
 function practice(item?: MasteryItem) {
   router.push(item ? { path: '/quiz', query: { kp: item.knowledge_point } } : '/quiz');
 }
 
+/**
+ * 加载知识点掌握度列表。
+ */
 async function load() {
   loading.value = true;
   try {

@@ -1,3 +1,7 @@
+/**
+ * MCP HTTP 路由：服务配置、连通性测试、工具授权与调用。
+ */
+
 import { Hono, type Context } from 'hono';
 import {
   McpError,
@@ -25,6 +29,7 @@ function errorResponse(c: Context, error: unknown) {
   return c.json({ code: 'MCP_ERROR', error: message, message }, 500);
 }
 
+// MCP 服务配置与连通性测试。
 mcp.get('/servers', (c) => c.json({ servers: listMcpServers() }));
 
 mcp.post('/servers', async (c) => {
@@ -97,6 +102,7 @@ mcp.post('/servers/:id/test', async (c) => {
   }
 });
 
+// 工具授权与副作用确认。
 mcp.get('/tools', (c) => c.json({ tools: mcpTools() }));
 
 mcp.put('/servers/:id/tools/:toolName', async (c) => {

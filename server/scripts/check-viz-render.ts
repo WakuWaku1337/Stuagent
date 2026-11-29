@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证共享渲染器输出与关键几何结果。
+ */
+
 import { readFileSync, readdirSync } from 'node:fs';
 import { modelVisualization } from '../src/learning/visualize-modeler.ts';
 import { functionGraphDocumentFromModeled, conicDocumentFromModeled } from '../src/learning/viz/function-scene.ts';

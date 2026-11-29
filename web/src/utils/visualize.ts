@@ -1,5 +1,14 @@
+/**
+ * 可视化展示辅助：类型标签、几何信息提取和统一数据结构适配。
+ */
+
 import type { Visualization } from '../api/visualize';
 
+/**
+ * 返回可视化类型的中文展示名。
+ * @param type 内部类型 ID。
+ * @returns 中文标签，未知类型原样返回。
+ */
 export function typeLabel(type: string): string {
   return (
     {
@@ -30,6 +39,11 @@ export interface GeometryView {
   faces: string[][];
 }
 
+/**
+ * 宽容解析旧版几何 spec，过滤非法点、边和面。
+ * @param spec 旧版几何数据。
+ * @returns 可安全渲染的几何视图。
+ */
 export function geometryOf(spec: VizSpec): GeometryView {
   const rawPoints = Array.isArray(spec.points) ? spec.points : [];
   const points = rawPoints
@@ -51,6 +65,11 @@ export function geometryOf(spec: VizSpec): GeometryView {
   return { points, edges, faces };
 }
 
+/**
+ * 把服务端可视化记录归一为组件使用的类型。
+ * @param item 可视化记录。
+ * @returns 同一记录。
+ */
 export function visualizationOf(item: Visualization): Visualization {
   return item;
 }

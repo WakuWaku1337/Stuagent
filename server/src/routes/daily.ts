@@ -1,3 +1,7 @@
+/**
+ * 每日练习 HTTP 路由：概览、开始、作答和历史。
+ */
+
 import { Hono, type Context } from 'hono';
 import {
   DailyError,

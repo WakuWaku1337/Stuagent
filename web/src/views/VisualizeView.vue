@@ -1,3 +1,5 @@
+<!-- 可视化工作台：输入题目、生成/查看统一可视化并切换场景。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
@@ -84,6 +86,9 @@ function syncSpecText() {
   }
 }
 
+/**
+ * 加载可视图库。
+ */
 async function load() {
   loading.value = true;
   errorMessage.value = '';
@@ -116,6 +121,9 @@ function openCreate(type: VisualizationType = 'function2d') {
   dialogOpen.value = true;
 }
 
+/**
+ * 创建或保存当前可视化 spec。
+ */
 async function submit() {
   if (!form.title.trim()) {
     ElMessage.warning('请填写标题');
@@ -160,6 +168,9 @@ async function submit() {
   }
 }
 
+/**
+ * 按题目调用统一生成接口并展示结果。
+ */
 async function generate() {
   const text = question.value.trim();
   if (!text) {
@@ -190,6 +201,10 @@ async function generate() {
   }
 }
 
+/**
+ * 删除指定可视化。
+ * @param item 可视化记录。
+ */
 async function remove(item: Visualization) {
   try {
     await ElMessageBox.confirm(`删除可视化「${item.title}」？`, '删除可视化', {

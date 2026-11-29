@@ -1,3 +1,7 @@
+/**
+ * 媒体引用关系：统计消息和可视化中仍被引用的媒体，避免误删。
+ */
+
 import { db } from '../store.ts';
 
 function idsFromAttachments(raw: string | null | undefined): string[] {
@@ -13,6 +17,10 @@ function idsFromAttachments(raw: string | null | undefined): string[] {
   }
 }
 
+/**
+ * 汇总消息附件和可视化中仍被引用的媒体 ID。
+ * @returns 媒体 ID 集合。
+ */
 export function referencedMediaIds(): Set<string> {
   const rows = db
     .prepare('SELECT attachments FROM messages WHERE attachments IS NOT NULL')
@@ -24,6 +32,11 @@ export function referencedMediaIds(): Set<string> {
   return ids;
 }
 
+/**
+ * 读取指定会话消息附件中的媒体 ID。
+ * @param conversationId 会话 ID。
+ * @returns 媒体 ID 数组。
+ */
 export function conversationMediaIds(conversationId: string): string[] {
   const rows = db
     .prepare('SELECT attachments FROM messages WHERE conversation_id = ? AND attachments IS NOT NULL')

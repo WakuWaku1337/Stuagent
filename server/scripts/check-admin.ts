@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证管理端建号、停用、重置密码和最后管理员保护。
+ */
+
 import './lib/same-origin-fetch.ts';
 
 const BASE = (process.env.BASE_URL ?? 'http://127.0.0.1:3000').replace(/\/+$/, '');

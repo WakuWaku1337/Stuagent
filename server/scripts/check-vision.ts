@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证视觉模型读图与结构化输出。
+ */
+
 import './lib/same-origin-fetch.ts';
 import { readFile } from 'node:fs/promises';
 

@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证每日练习选题、作答和连续天数统计。
+ */
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

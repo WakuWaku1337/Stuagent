@@ -1,3 +1,7 @@
+/**
+ * 综合回归脚本：按模块运行关键端到端检查并汇总结果。
+ */
+
 import './lib/same-origin-fetch.ts';
 import { readFile } from 'node:fs/promises';
 

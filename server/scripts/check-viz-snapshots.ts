@@ -1,3 +1,7 @@
+/**
+ * 像素回归脚本：生成/比较可视化截图基线。
+ */
+
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { modelVisualization } from '../src/learning/visualize-modeler.ts';

@@ -1,3 +1,5 @@
+<!-- 后台任务页面：任务列表、状态轮询、取消和结果查看。 -->
+
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
@@ -29,6 +31,9 @@ const counts = computed(() => ({
   done: tasks.value.filter((t) => t.status === 'done').length,
 }));
 
+/**
+ * 加载任务列表。
+ */
 async function load() {
   loading.value = true;
   try {
@@ -41,6 +46,9 @@ async function load() {
   }
 }
 
+/**
+ * 建立 WebSocket 连接以接收任务状态更新，并在断开后重连。
+ */
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}/ws`);
@@ -72,6 +80,9 @@ function connect() {
   };
 }
 
+/**
+ * 创建后台出题或分析任务。
+ */
 async function createTask() {
   creating.value = true;
   try {
@@ -94,6 +105,10 @@ async function createTask() {
   }
 }
 
+/**
+ * 取消排队或运行中的任务。
+ * @param t 目标任务。
+ */
 async function cancel(t: TaskItem) {
   try {
     const res = await fetch(`/api/tasks/${t.task_id}/cancel`, { method: 'POST' });

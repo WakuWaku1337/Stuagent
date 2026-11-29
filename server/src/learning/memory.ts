@@ -1,3 +1,7 @@
+/**
+ * 长期记忆与学习者画像：写入/召回记忆，并把画像压缩为对话上下文。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -31,6 +35,9 @@ async function mirrorMemory(item: MemoryItem, learnerId: string): Promise<void> 
   }
 }
 
+/**
+ * 确保当前学习者存在基础画像行，缺失时创建默认高中生记录。
+ */
 export function ensureLearner(): void {
   const learnerId = currentLearnerId();
   const row = db.prepare('SELECT learner_id FROM learners WHERE learner_id = ?').get(learnerId);
@@ -52,6 +59,12 @@ export interface MemoryItem {
   updated_at: number;
 }
 
+/**
+ * 写入去重后的长期记忆，并异步镜像为 Markdown；相同内容只刷新更新时间。
+ * @param content 记忆正文。
+ * @param type 记忆分类，默认 fact。
+ * @returns 已保存的记忆项。
+ */
 export function writeMemory(content: string, type = 'fact'): MemoryItem {
   ensureLearner();
   const learnerId = currentLearnerId();
@@ -75,6 +88,11 @@ export function writeMemory(content: string, type = 'fact'): MemoryItem {
   return item;
 }
 
+/**
+ * 按更新时间倒序列出当前学习者的记忆。
+ * @param limit 最大条数。
+ * @returns 记忆列表。
+ */
 export function listMemories(limit = 50): MemoryItem[] {
   ensureLearner();
   return db
@@ -82,6 +100,12 @@ export function listMemories(limit = 50): MemoryItem[] {
     .all(currentLearnerId(), limit) as unknown as MemoryItem[];
 }
 
+/**
+ * 按关键词做简单的 LIKE 召回；空查询退化为最近记忆。
+ * @param query 检索词。
+ * @param limit 最大条数。
+ * @returns 匹配的记忆列表。
+ */
 export function recallMemories(query: string, limit = 10): MemoryItem[] {
   ensureLearner();
   const q = query.trim();
@@ -118,6 +142,10 @@ export function profileContext(): string {
   return lines.join('\n');
 }
 
+/**
+ * 删除当前学习者的指定记忆及对应文件镜像。
+ * @param id 记忆 ID。
+ */
 export function deleteMemory(id: string): void {
   const learnerId = currentLearnerId();
   db.prepare('DELETE FROM memories WHERE memory_id = ? AND learner_id = ?').run(id, learnerId);

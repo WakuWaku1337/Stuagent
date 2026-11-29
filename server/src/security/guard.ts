@@ -1,3 +1,7 @@
+/**
+ * 输入输出安全：提示注入检测、PII 脱敏、流式敏感信息过滤和安全错误提示。
+ */
+
 export interface GuardResult {
   blocked: boolean;
   reason?: string;

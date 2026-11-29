@@ -1,3 +1,7 @@
+/**
+ * 浏览器语音合成组合式函数：管理音色、语速、音量、朗读状态和错误。
+ */
+
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { synthesizeSpeech } from '../api/voice';
 import { toSpeechText } from '../utils/speech';
@@ -47,6 +51,10 @@ function splitSentences(text: string): string[] {
   return sentences.length > 0 ? sentences : [text];
 }
 
+/**
+ * 创建语音合成状态与操作：优先使用服务端 TTS，失败时逐句回退浏览器 speechSynthesis。
+ * @returns 音色、参数、朗读状态和控制函数。
+ */
 export function useSpeech() {
   const supported = ref(typeof window !== 'undefined' && 'speechSynthesis' in window);
   const voices = ref<SpeechSynthesisVoice[]>([]);
@@ -198,6 +206,12 @@ export function useSpeech() {
     });
   }
 
+  /**
+   * 把文本按句切分并顺序朗读；每个片段优先请求服务端音频，失败时回退浏览器。
+   * @param text 含 Markdown/公式的回答。
+   * @param key 用于界面判断哪条消息正在朗读。
+   * @returns 已开始朗读时为 true。
+   */
   async function speak(text: string, key: string | number): Promise<boolean> {
     const plain = toSpeechText(text);
     if (!plain) return false;
@@ -236,6 +250,9 @@ export function useSpeech() {
     return true;
   }
 
+  /**
+   * 停止当前朗读并递增会话号，使尚未完成的异步播放自动失效。
+   */
   function stop() {
     session += 1;
     if (supported.value) {
@@ -253,6 +270,10 @@ export function useSpeech() {
     speakingKey.value = null;
   }
 
+  /**
+   * 用示例文本试听当前音色、语速和音量。
+   * @returns 是否成功开始。
+   */
   async function preview(): Promise<boolean> {
     return speak('同学们好，我是智学主讲。这是一段语音播报示例。', 'preview');
   }

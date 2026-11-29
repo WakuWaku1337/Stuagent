@@ -1,13 +1,18 @@
+/**
+ * 实例设置 HTTP 路由：模型参数、场景参数、API Key 与连通性测试。
+ */
+
 import { Hono } from 'hono';
 import { testConnection } from '../learning/llm.ts';
 import { resetPiRuntime } from '../pi.ts';
 import { findProvider, listProviders, REASONING_LABELS, type ReasoningLevel } from '../settings/providers.ts';
 import {
   deleteApiKey,
-  getSettings,
+  getAccountSettings,
   listApiKeys,
   resolveApiKeys,
   saveApiKey,
+  SYSTEM_SCOPE,
   updateApiKey,
   updateGeneration,
   updateModel,
@@ -22,8 +27,9 @@ function reasoningValue(value: unknown): ReasoningLevel {
   return value === 'low' || value === 'high' ? value : 'medium';
 }
 
+// Provider/模型与生成参数。
 settings.get('/providers', (c) => {
-  const current = getSettings();
+  const current = getAccountSettings(SYSTEM_SCOPE);
   return c.json({
     providers: listProviders().map((provider) => ({
       id: provider.id,
@@ -41,11 +47,11 @@ settings.get('/providers', (c) => {
 });
 
 settings.get('/model', (c) => {
-  const current = getSettings();
+  const current = getAccountSettings(SYSTEM_SCOPE);
   const provider = findProvider(current.provider);
   let keyCount = 0;
   try {
-    keyCount = resolveApiKeys(current.provider).length;
+    keyCount = resolveApiKeys(current.provider, { userId: SYSTEM_SCOPE }).length;
   } catch {
     keyCount = 0;
   }
@@ -70,8 +76,8 @@ settings.put('/model', async (c) => {
       model: body.model,
       baseUrl: body.baseUrl,
       contextLength: body.contextLength,
-    });
-    resetPiRuntime();
+    }, SYSTEM_SCOPE);
+    resetPiRuntime(SYSTEM_SCOPE);
     return c.json(updated);
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
@@ -82,15 +88,15 @@ settings.put('/reasoning', async (c) => {
   const body = await c.req.json<{ reasoning?: string }>().catch(() => null);
   if (!body?.reasoning) return c.json({ error: 'reasoning 必填' }, 400);
   try {
-    const updated = updateReasoning(body.reasoning as ReasoningLevel);
-    resetPiRuntime();
+    const updated = updateReasoning(body.reasoning as ReasoningLevel, SYSTEM_SCOPE);
+    resetPiRuntime(SYSTEM_SCOPE);
     return c.json(updated);
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
   }
 });
 
-settings.get('/generation', (c) => c.json(getSettings()));
+settings.get('/generation', (c) => c.json(getAccountSettings(SYSTEM_SCOPE)));
 
 settings.put('/generation', async (c) => {
   const body = await c.req
@@ -105,18 +111,19 @@ settings.put('/generation', async (c) => {
     .catch(() => null);
   if (!body) return c.json({ error: '请求体必须是 JSON' }, 400);
   try {
-    const updated = updateGeneration(body);
-    resetPiRuntime();
+    const updated = updateGeneration(body, SYSTEM_SCOPE);
+    resetPiRuntime(SYSTEM_SCOPE);
     return c.json(updated);
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
   }
 });
 
+// API Key 加密存储与冷却状态。
 settings.get('/keys', (c) => {
-  const providerId = c.req.query('provider') ?? getSettings().provider;
+  const providerId = c.req.query('provider') ?? getAccountSettings(SYSTEM_SCOPE).provider;
   try {
-    return c.json({ provider: providerId, keys: listApiKeys(providerId) });
+    return c.json({ provider: providerId, keys: listApiKeys(providerId, SYSTEM_SCOPE) });
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : String(error) }, 400);
   }
@@ -138,14 +145,14 @@ settings.put('/apikey', async (c) => {
   try {
     if (body.action === 'delete') {
       if (!body.keyId) return c.json({ error: 'keyId 必填' }, 400);
-      deleteApiKey(body.keyId);
-      resetPiRuntime();
+      deleteApiKey(body.keyId, SYSTEM_SCOPE);
+      resetPiRuntime(SYSTEM_SCOPE);
       return c.json({ deleted: body.keyId });
     }
     if (!body.provider || !body.apiKey) return c.json({ error: 'provider / apiKey 必填' }, 400);
     const provider = findProvider(body.provider);
     if (!provider) return c.json({ error: 'Provider 不存在' }, 404);
-    const current = getSettings();
+    const current = getAccountSettings(SYSTEM_SCOPE);
     const modelId =
       body.model ??
       (current.provider === provider.id ? current.model : provider.models[0]?.id);
@@ -158,17 +165,19 @@ settings.put('/apikey', async (c) => {
       model: modelId,
       baseUrl,
       apiKey: body.apiKey,
+      scope: SYSTEM_SCOPE,
     });
     const key = body.keyId
-      ? updateApiKey(body.keyId, body.label ?? '默认密钥', body.apiKey)
-      : saveApiKey(provider.id, body.label ?? '默认密钥', body.apiKey);
-    resetPiRuntime();
+      ? updateApiKey(body.keyId, { label: body.label ?? '默认密钥', apiKey: body.apiKey }, SYSTEM_SCOPE)
+      : saveApiKey(provider.id, body.label ?? '默认密钥', body.apiKey, SYSTEM_SCOPE);
+    resetPiRuntime(SYSTEM_SCOPE);
     return c.json({ key });
   } catch (error) {
     return c.json({ error: error instanceof Error ? error.message : String(error) }, 422);
   }
 });
 
+// 模型连通性测试。
 settings.post('/test', async (c) => {
   const body = await c.req
     .json<{
@@ -179,7 +188,7 @@ settings.post('/test', async (c) => {
       keyId?: string;
     }>()
     .catch(() => null);
-  const current = getSettings();
+  const current = getAccountSettings(SYSTEM_SCOPE);
   const providerId = body?.provider ?? current.provider;
   const provider = findProvider(providerId);
   if (!provider) return c.json({ ok: false, error: 'Provider 不存在' }, 404);
@@ -190,6 +199,7 @@ settings.post('/test', async (c) => {
       baseUrl: body?.baseUrl ?? (current.provider === providerId ? current.baseUrl : provider.baseUrl),
       apiKey: body?.apiKey,
       keyId: body?.keyId,
+      scope: SYSTEM_SCOPE,
     });
     return c.json(result);
   } catch (error) {

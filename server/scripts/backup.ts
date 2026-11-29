@@ -1,3 +1,7 @@
+/**
+ * 运维脚本：备份 SQLite 数据库，可选一并备份上传文件。
+ */
+
 import { existsSync } from 'node:fs';
 import { mkdir, copyFile, cp } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';

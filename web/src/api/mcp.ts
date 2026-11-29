@@ -1,3 +1,7 @@
+/**
+ * MCP API 客户端：服务配置、测试、工具授权与确认。
+ */
+
 export type McpTransport = 'stdio' | 'http' | 'sse';
 export type McpExposure = 'direct' | 'deferred' | 'codemode' | 'hidden';
 
@@ -47,10 +51,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+/**
+ * 读取 MCP 服务与工具授权状态。
+ * @returns 服务列表。
+ */
 export function fetchMcpServers(): Promise<{ servers: McpServerView[] }> {
   return request('/api/mcp/servers');
 }
 
+/**
+ * 创建 MCP 服务。
+ * @param input 传输、命令/URL 和工具配置。
+ * @returns 新服务。
+ */
 export function createMcpServer(input: McpServerInput): Promise<{ server: McpServerView }> {
   return request('/api/mcp/servers', {
     method: 'POST',
@@ -59,6 +72,12 @@ export function createMcpServer(input: McpServerInput): Promise<{ server: McpSer
   });
 }
 
+/**
+ * 更新 MCP 服务配置。
+ * @param id 服务 ID。
+ * @param input 修改字段。
+ * @returns 更新后的服务。
+ */
 export function updateMcpServer(
   id: string,
   input: Partial<McpServerInput>,
@@ -70,14 +89,29 @@ export function updateMcpServer(
   });
 }
 
+/**
+ * 删除 MCP 服务。
+ * @param id 服务 ID。
+ */
 export function deleteMcpServer(id: string): Promise<{ deleted: string }> {
   return request(`/api/mcp/servers/${id}`, { method: 'DELETE' });
 }
 
+/**
+ * 测试 MCP 服务连通性和工具发现。
+ * @param id 服务 ID。
+ * @returns 服务状态与延迟。
+ */
 export function testMcpServer(id: string): Promise<{ server: McpServerView; latency_ms: number }> {
   return request(`/api/mcp/servers/${id}/test`, { method: 'POST' });
 }
 
+/**
+ * 开启或关闭单个 MCP 工具授权。
+ * @param serverId 服务 ID。
+ * @param toolName 工具名。
+ * @param enabled 是否启用。
+ */
 export function toggleMcpTool(
   serverId: string,
   toolName: string,
@@ -90,6 +124,11 @@ export function toggleMcpTool(
   });
 }
 
+/**
+ * 确认有副作用的 MCP 工具。
+ * @param serverId 服务 ID。
+ * @param toolName 工具名。
+ */
 export function confirmMcpTool(
   serverId: string,
   toolName: string,

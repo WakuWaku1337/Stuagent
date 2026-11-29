@@ -1,3 +1,7 @@
+/**
+ * VizPlan 建模公共层：定义建模结果类型、模型输出解析与错误归一。
+ */
+
 import type { VisualizationType } from '../../visualize.ts';
 import { parseExpression } from '../../../../../shared/expression.ts';
 
@@ -17,6 +21,11 @@ function round(value: number, digits = 3): number {
   return Math.round(value * factor) / factor;
 }
 
+/**
+ * 统一全角字符、数学符号和空白，为后续正则识别降低输入差异。
+ * @param input 原始题目。
+ * @returns 规范化文本。
+ */
 function normalizeText(input: string): string {
   return input
     .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
@@ -45,6 +54,11 @@ function normalizeText(input: string): string {
     .trim();
 }
 
+/**
+ * 清理 LaTeX/中文数学写法并补隐式乘号，输出共享表达式引擎可解析的文本。
+ * @param raw 原始表达式。
+ * @returns 规范化表达式。
+ */
 function normalizeExpression(raw: string): string {
   let text = normalizeText(raw)
     .replace(/\\left|\\right/g, '')
@@ -78,6 +92,11 @@ function splitExpression(raw: string): string {
   return normalizeExpression(cleaned);
 }
 
+/**
+ * 从题目中提取第一个合法区间。
+ * @param question 题目文本。
+ * @returns [min,max] 或 null。
+ */
 function extractInterval(question: string): [number, number] | null {
   const match = normalizeText(question).match(/\[?\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]?/);
   if (!match) return null;
@@ -87,6 +106,11 @@ function extractInterval(question: string): [number, number] | null {
   return [min, max];
 }
 
+/**
+ * 按函数类型和二次函数顶点/零点推导默认横轴范围。
+ * @param expression 函数表达式。
+ * @returns 建议视口范围。
+ */
 function autoRange(expression: string): [number, number] {
   if (/sin|cos|tan/.test(expression)) return [-6.283, 6.283];
   if (/abs/.test(expression)) return [-8, 8];
@@ -107,6 +131,11 @@ function autoRange(expression: string): [number, number] {
   return [-10, 10];
 }
 
+/**
+ * 截取函数体，避免把后续“的图像/零点”等说明或下一个定义吞进表达式。
+ * @param raw 原始片段。
+ * @returns 截断后的函数体。
+ */
 function cutFunctionBody(raw: string): string {
   const text = raw.trim();
   const casesStart = text.indexOf('\\begin{cases}');
@@ -130,6 +159,11 @@ function cutFunctionBody(raw: string): string {
   return text;
 }
 
+/**
+ * 把链式不等式 a<b<c 展开为 a<b && b<c。
+ * @param raw 条件文本。
+ * @returns 可求值条件。
+ */
 function normalizeCondition(raw: string): string {
   const text = normalizeText(raw)
     .replace(/\\le(?![a-zA-Z])/g, '<=')
@@ -145,6 +179,11 @@ function normalizeCondition(raw: string): string {
   return text;
 }
 
+/**
+ * 解析 LaTeX cases 环境为 when/then 分支列表。
+ * @param raw 分段函数原文。
+ * @returns 条件与表达式对。
+ */
 function parseCases(raw: string): { when: string; then: string }[] {
   const start = raw.indexOf('\\begin{cases}');
   const end = raw.indexOf('\\end{cases}');

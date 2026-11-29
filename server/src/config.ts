@@ -1,3 +1,7 @@
+/**
+ * 环境配置入口：加载 .env，并解析、约束聊天、RAG、并发、安全、维护和任务相关参数。
+ */
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +38,22 @@ export const RERANK_MIN_QUERY_CHARS = envNumber('RERANK_MIN_QUERY_CHARS', 16);
 export const RAG_TOP_K = envNumber('RAG_TOP_K', 5);
 export const RAG_CANDIDATE_K = envNumber('RAG_CANDIDATE_K', 30);
 export const RAG_RECALL_LIMIT = envNumber('RAG_RECALL_LIMIT', 50);
+
+/** RAG 治理：质量发布/复核阈值，冲突检测上限与检索加权。 */
+export const GOVERNANCE_QUALITY_PUBLISH = boundedInt('GOVERNANCE_QUALITY_PUBLISH', 80, 0, 100);
+export const GOVERNANCE_QUALITY_REVIEW = boundedInt('GOVERNANCE_QUALITY_REVIEW', 60, 0, 100);
+export const GOVERNANCE_CONFLICT_MAX_PAIRS = boundedInt('GOVERNANCE_CONFLICT_MAX_PAIRS', 50, 1, 200);
+export const GOVERNANCE_AUTHORITY_BOOST = envNumber('GOVERNANCE_AUTHORITY_BOOST', 0.1);
+export const GOVERNANCE_RECENCY_BOOST = envNumber('GOVERNANCE_RECENCY_BOOST', 0.02);
+
+/** 质量门和冲突检测都允许在脚本里临时关闭，便于回滚和对比评测。 */
+export function governanceQualityGateEnabled(): boolean {
+  return envFlag('GOVERNANCE_QUALITY_GATE', true);
+}
+
+export function governanceConflictEnabled(): boolean {
+  return envFlag('GOVERNANCE_CONFLICT_ENABLED', true);
+}
 
 /** 历史回放条数：与配置同源，保留旧接口的 4–60 夹取 */
 export function historyReplayLimit(): number {
@@ -98,3 +118,38 @@ export function documentPiiRedactEnabled(): boolean {
 export const TTS_DEFAULT_VOLUME = Math.min(1, Math.max(0, envNumber('TTS_DEFAULT_VOLUME', 1)));
 
 export const LLM_KEY_MAX_ATTEMPTS = boundedInt('LLM_KEY_MAX_ATTEMPTS', 3, 1, 20);
+
+/** 用户自带模型总开关：0 = 回滚到“管理员统一配置”的旧行为。 */
+export function userModelAutonomyEnabled(): boolean {
+  return envFlag('USER_MODEL_AUTONOMY', true);
+}
+
+/** 平台兜底 Key：用户未配置时是否允许借用平台账号的模型与 Key；默认关闭。 */
+export function platformFallbackEnabled(): boolean {
+  return envFlag('PLATFORM_LLM_FALLBACK', false);
+}
+
+/** 自定义 Base URL：默认关闭，避免用户把服务指向内网或元数据地址。 */
+export function allowCustomBaseUrl(): boolean {
+  return envFlag('ALLOW_CUSTOM_BASE_URL', false);
+}
+
+/** 自定义 Base URL 的主机白名单；为空表示允许所有通过 SSRF 校验的公网主机。 */
+export const MODEL_BASE_URL_ALLOWED_HOSTS = (
+  envText('ALLOWED_MODEL_HOSTS') || envText('MODEL_BASE_URL_ALLOWED_HOSTS')
+)
+  .split(',')
+  .map((item) => item.trim().toLowerCase().replace(/^\*\./, ''))
+  .filter(Boolean);
+
+/** 仅测试环境可打开：允许 Base URL 指向本机，供本地 mock 模型使用。 */
+export function allowLocalModel(): boolean {
+  return envFlag('ALLOW_LOCAL_MODEL', false);
+}
+
+/** 用户侧配额与运行时上限。 */
+export const USER_KEY_MAX_PER_PROVIDER = boundedInt('USER_KEY_MAX_PER_PROVIDER', 5, 1, 50);
+export const USER_MODEL_TEST_PER_MIN = boundedInt('USER_MODEL_TEST_PER_MIN', 5, 1, 60);
+export const AGENT_RUNTIME_MAX = boundedInt('AGENT_RUNTIME_MAX', 50, 1, 500);
+export const AGENT_RUNTIME_TTL_MIN = boundedInt('AGENT_RUNTIME_TTL_MIN', 30, 1, 1440);
+export const AGENT_SESSION_PER_USER = boundedInt('AGENT_SESSION_PER_USER', 20, 1, 200);

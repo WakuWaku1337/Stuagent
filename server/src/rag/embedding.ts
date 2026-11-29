@@ -1,3 +1,7 @@
+/**
+ * Embedding 调用：处理批量文本向量化、超时和错误。
+ */
+
 import { createHash } from 'node:crypto';
 import { db } from '../store.ts';
 import { RagCallError, ragTimeoutSignal, withRetry } from './resilience.ts';
@@ -32,6 +36,11 @@ function writeCache(key: string, model: string, vector: number[]): void {
   ).run(key, model, JSON.stringify(vector), Date.now());
 }
 
+/**
+ * 批量调用 Embedding 服务并缓存向量，返回顺序与输入一致。
+ * @param texts 待向量化文本。
+ * @returns 与输入同序的向量数组。
+ */
 export async function embedTexts(texts: string[]): Promise<number[][]> {
   const baseUrl = process.env.LLM_BASE_URL;
   const apiKey = process.env.LLM_API_KEY;

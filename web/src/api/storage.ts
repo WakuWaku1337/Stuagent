@@ -1,3 +1,7 @@
+/**
+ * 存储 API 客户端：配额摘要和手动清理。
+ */
+
 export interface StorageBreakdown {
   label: string;
   count: number;
@@ -101,10 +105,19 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+/**
+ * 读取磁盘占用、配额和清理历史。
+ * @returns 存储统计。
+ */
 export function fetchStorage(): Promise<StorageStats> {
   return request<StorageStats>('/api/media/storage');
 }
 
+/**
+ * 执行孤儿文件或保留期清理。
+ * @param body 模式、保留天数和 dry-run。
+ * @returns 清理结果。
+ */
 export function runCleanup(body: {
   mode: 'orphans' | 'retention';
   olderThanDays?: number;

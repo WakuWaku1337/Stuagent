@@ -1,3 +1,7 @@
+/**
+ * 认证状态仓库：保存当前用户、初始化状态，并封装登录/登出后的状态同步。
+ */
+
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import {
@@ -37,6 +41,9 @@ export const useAuthStore = defineStore('auth', () => {
   const error = ref('');
   const sessions = ref<AuthSession[]>([]);
 
+  /**
+   * 初始化认证状态：读取公开开关和当前用户；后端不可用时仍允许进入登录页。
+   */
   async function bootstrap(): Promise<void> {
     try {
       const info = await fetchBootstrap();
@@ -62,6 +69,12 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 登录并保存用户；失败时写入可展示错误。
+   * @param username 用户名。
+   * @param password 密码。
+   * @returns 是否成功。
+   */
   async function login(username: string, password: string): Promise<boolean> {
     loading.value = true;
     error.value = '';
@@ -76,6 +89,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 注册并直接建立登录态。
+   * @param input 注册信息。
+   * @returns 是否成功。
+   */
   async function register(input: {
     username: string;
     password: string;
@@ -97,6 +115,9 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 注销服务端会话并清空本地用户与会话列表。
+   */
   async function logout(): Promise<void> {
     try {
       await apiLogout();
@@ -106,6 +127,9 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 重新读取当前用户。
+   */
   async function refresh(): Promise<void> {
     try {
       const me = await fetchMe();
@@ -115,6 +139,12 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 修改密码并清除 must_change_password 标记。
+   * @param currentPassword 当前密码。
+   * @param newPassword 新密码。
+   * @returns 是否成功。
+   */
   async function changePassword(currentPassword: string, newPassword: string): Promise<boolean> {
     loading.value = true;
     error.value = '';
@@ -130,6 +160,9 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 加载当前账号的会话列表。
+   */
   async function loadSessions(): Promise<void> {
     try {
       sessions.value = await fetchSessions();
@@ -138,11 +171,18 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  /**
+   * 撤销指定会话并刷新列表。
+   * @param sessionId 会话 ID。
+   */
   async function revokeSession(sessionId: string): Promise<void> {
     await apiRevokeSession(sessionId);
     await loadSessions();
   }
 
+  /**
+   * 撤销其他会话并清空本地登录态。
+   */
   async function revokeAllSessions(): Promise<void> {
     await apiRevokeAllSessions();
     user.value = null;

@@ -1,3 +1,7 @@
+/**
+ * 函数与圆锥曲线场景构建：从建模结果生成函数定义、曲线、视口以及零点、交点等特征。
+ */
+
 import { createHash } from 'node:crypto';
 import { compileExpression } from '../../../../shared/expression.ts';
 import { validateVizDocument } from '../../../../shared/viz/schema.ts';
@@ -41,6 +45,11 @@ function chineseNumber(raw: string): number | null {
   return null;
 }
 
+/**
+ * 从“两个零点”等中文数量描述推断期望零点数，供渲染后诊断数量偏差。
+ * @param question 题目文本。
+ * @returns 期望数量；未描述时返回 undefined。
+ */
 export function expectedRootCount(question: string): number | undefined {
   const match = question.match(/([0-9一二两三四五六七八九十]+)\s*个?\s*零点/);
   if (!match) return undefined;
@@ -225,6 +234,15 @@ function parseParameters(raw: unknown, definitionNames: Set<string>): Parameter[
   return output.slice(0, 6);
 }
 
+/**
+ * 把函数建模结果整理为 v2 文档：函数定义、曲线、参数、区间、特征点和区域。
+ * @param modeled 建模结果。
+ * @param question 原题。
+ * @param subject 可选学科。
+ * @param generator 来源类型。
+ * @param inputRecovered 原题是否由标题回填。
+ * @returns 已通过 v2 校验的文档。
+ */
 export function functionGraphDocumentFromModeled(
   modeled: ModeledVisualization,
   question: string,
@@ -307,6 +325,15 @@ export function functionGraphDocumentFromModeled(
   return validateVizDocument(doc);
 }
 
+/**
+ * 把圆锥曲线建模结果整理为 v2 文档。
+ * @param modeled 建模结果。
+ * @param question 原题。
+ * @param subject 可选学科。
+ * @param generator 来源类型。
+ * @param inputRecovered 原题是否由标题回填。
+ * @returns 已通过 v2 校验的文档。
+ */
 export function conicDocumentFromModeled(
   modeled: ModeledVisualization,
   question: string,
@@ -332,6 +359,11 @@ export function conicDocumentFromModeled(
   return validateVizDocument(doc);
 }
 
+/**
+ * 手工创建函数图像文档。
+ * @param input 表达式、可选区间和标题。
+ * @returns 已校验文档。
+ */
 export function manualFunctionDocument(input: {
   expression: string;
   range?: [number, number];
@@ -360,6 +392,11 @@ export function manualFunctionDocument(input: {
   return validateVizDocument(doc);
 }
 
+/**
+ * 手工创建圆锥曲线文档。
+ * @param input 表达式、可选区间和标题。
+ * @returns 已校验文档。
+ */
 export function manualConicDocument(input: {
   expression: string;
   range?: [number, number];

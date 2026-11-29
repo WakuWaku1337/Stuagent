@@ -27,6 +27,9 @@ const BUILTIN_FUNCTIONS = new Set([
 
 const CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E };
 
+/**
+ * 表达式语法错误或运行时求值错误的统一异常；调用方可根据 message 向用户展示原因。
+ */
 export class ExpressionError extends Error {
   constructor(message: string) {
     super(message);
@@ -257,12 +260,23 @@ class Parser {
   }
 }
 
+/**
+ * 把数学表达式文本解析为 AST。
+ * @param source 用户或模型给出的表达式文本。
+ * @returns 可复用、可遍历的表达式节点。
+ * @throws {ExpressionError} 表达式为空、含非法字符或语法不完整时抛出。
+ */
 export function parseExpression(source: string): ExprNode {
   const text = source.trim();
   if (!text) throw new ExpressionError('表达式为空');
   return new Parser(tokenize(text)).parse();
 }
 
+/**
+ * 判断名称是否属于白名单内置数学函数，避免调用任意 JavaScript 函数。
+ * @param name 待检查的函数名。
+ * @returns 属于 sin/cos/sqrt 等内置函数时返回 true。
+ */
 export function isBuiltinFunction(name: string): boolean {
   return BUILTIN_FUNCTIONS.has(name);
 }
@@ -290,6 +304,12 @@ function truthy(value: number): boolean {
   return Number.isFinite(value) && value !== 0;
 }
 
+/**
+ * 递归求值 AST。布尔比较和逻辑与统一返回 1/0；未知变量、未知函数或非法节点会抛错。
+ * @param node 已解析的表达式节点。
+ * @param scope 变量名到数值的映射，调用方通常传入 x 与参数值。
+ * @returns 数值结果；分段函数无匹配分支且无 fallback 时返回 NaN。
+ */
 export function evaluateNode(node: ExprNode, scope: Record<string, number>): number {
   switch (node.kind) {
     case 'num':
@@ -343,6 +363,11 @@ export function evaluateNode(node: ExprNode, scope: Record<string, number>): num
   }
 }
 
+/**
+ * 解析一次并返回可反复调用的求值器。求值器会合并调用方 scope，并以第一个参数作为变量 x。
+ * @param source 数学表达式文本。
+ * @returns `(x, scope?) => number`；解析错误在编译阶段直接抛出。
+ */
 export function compileExpression(source: string): ExpressionEvaluator {
   const ast = parseExpression(source);
   return (x: number, scope: Record<string, number> = {}) =>
@@ -399,9 +424,20 @@ function serializeNode(node: ExprNode, parentPrecedence = 0): string {
   }
 }
 
+/**
+ * 把 AST 还原为带必要括号的表达式文本，用于展示和普通函数替换；分段函数无法表示为单一表达式。
+ * @param node 表达式节点。
+ * @returns 可直接展示或再次解析的表达式文本。
+ */
 export function serializeExpression(node: ExprNode): string {
   return serializeNode(node);
 }
+/**
+ * 收集 AST 中出现的全部变量名，作为后续白名单校验和参数替换的依据。
+ * @param node 表达式节点。
+ * @param output 可选的复用集合，便于递归累积。
+ * @returns 变量名集合。
+ */
 export function collectVariables(node: ExprNode, output = new Set<string>()): Set<string> {
   switch (node.kind) {
     case 'var':
@@ -458,12 +494,25 @@ function replaceParams(node: ExprNode, map: Map<string, ExprNode>): ExprNode {
   }
 }
 
+/**
+ * 返回把指定变量替换为常量节点的新 AST，不修改原节点。
+ * @param node 原表达式。
+ * @param values 变量名到数值的映射。
+ * @returns 替换后的 AST。
+ */
 export function substituteVariables(node: ExprNode, values: Record<string, number>): ExprNode {
   const map = new Map<string, ExprNode>();
   for (const [name, value] of Object.entries(values)) map.set(name, { kind: 'num', value });
   return replaceParams(node, map);
 }
 
+/**
+ * 递归展开自定义函数调用并做循环引用检测；展开后仍保留内置函数。
+ * @param node 原表达式。
+ * @param definitions 函数名到函数定义的映射。
+ * @param stack 当前展开链，用于检测递归调用。
+ * @returns 不包含自定义函数调用的 AST。
+ */
 export function substituteFunctions(
   node: ExprNode,
   definitions: Map<string, FunctionDefinition>,

@@ -1,3 +1,7 @@
+/**
+ * 消息路由：结合显式角色、关键词与轻量 LLM 判断，为每条用户消息选择合适的 Agent。
+ */
+
 import { chatJson } from '../learning/llm.ts';
 import { ROUTE_LLM_MIN_CHARS } from '../config.ts';
 import { AGENT_IDS, type AgentId } from './roles.ts';

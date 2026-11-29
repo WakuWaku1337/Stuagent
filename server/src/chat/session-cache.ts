@@ -1,3 +1,7 @@
+/**
+ * 通用会话缓存：以 Map 保存活跃条目，提供 LRU 淘汰和空闲过期能力。
+ */
+
 export interface SessionCacheOptions {
   /** 最大条目数；<= 0 表示不限制 */
   max: number;
@@ -20,6 +24,12 @@ export class SessionCache<T> {
     return this.entries.size;
   }
 
+  /**
+   * 读取缓存并刷新 LRU 顺序；过期条目会被删除。
+   * @param key 缓存键。
+   * @param now 当前时间，便于测试。
+   * @returns 缓存值或 undefined。
+   */
   get(key: string, now = Date.now()): T | undefined {
     const entry = this.entries.get(key);
     if (!entry) return undefined;
@@ -33,6 +43,12 @@ export class SessionCache<T> {
     return entry.value;
   }
 
+  /**
+   * 写入或覆盖缓存值，并按 TTL/容量执行淘汰。
+   * @param key 缓存键。
+   * @param value 缓存值。
+   * @param now 当前时间。
+   */
   set(key: string, value: T, now = Date.now()): void {
     this.entries.delete(key);
     this.entries.set(key, { value, lastUsed: now });
@@ -41,6 +57,11 @@ export class SessionCache<T> {
 
   delete(key: string): boolean {
     return this.entries.delete(key);
+  }
+
+  /** 返回当前缓存键，按 LRU 顺序（最旧在前）。 */
+  keys(): string[] {
+    return [...this.entries.keys()];
   }
 
   deleteWhere(predicate: (key: string) => boolean): number {

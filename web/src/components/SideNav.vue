@@ -1,3 +1,5 @@
+<!-- 主导航侧栏：根据登录状态和角色展示学习、工具与管理入口。 -->
+
 <script setup lang="ts">
 import { useRoute } from 'vue-router';
 import {
@@ -11,6 +13,7 @@ import {
   DataLine,
   EditPen,
   FolderOpened,
+  Management,
   MagicStick,
   Notebook,
   Setting,
@@ -22,6 +25,7 @@ import type { Component } from 'vue';
 
 import { computed } from 'vue';
 import { useAuthStore } from '../stores/auth';
+import FocusTimer from './FocusTimer.vue';
 
 defineEmits<{ navigate: [] }>();
 
@@ -63,10 +67,12 @@ const groups: { label: string; items: NavItem[] }[] = [
     label: '系统',
     items: [
       { to: '/admin', label: '账号管理', icon: UserFilled, adminOnly: true },
+      { to: '/governance', label: '知识库治理', icon: Management, adminOnly: true },
+      { to: '/my-model', label: '我的模型', icon: Setting },
       { to: '/usage', label: '用量统计', icon: DataLine },
       { to: '/storage', label: '存储治理', icon: FolderOpened, adminOnly: true },
       { to: '/mcp', label: 'MCP 扩展', icon: Connection, adminOnly: true },
-      { to: '/settings', label: '模型设置', icon: Setting, adminOnly: true },
+      { to: '/settings', label: '平台兜底', icon: Setting, adminOnly: true },
     ],
   },
 ];
@@ -96,7 +102,7 @@ function isActive(to: string) {
       <span class="brand-mark" aria-hidden="true"><span /><span /><span /><span /></span>
       <span>
         <span class="brand-name">智学</span>
-        <span class="brand-tag">EDUPI · LOCAL</span>
+        <span class="brand-tag">EDUPI</span>
       </span>
     </router-link>
 
@@ -117,8 +123,9 @@ function isActive(to: string) {
       </div>
     </nav>
 
+    <FocusTimer />
+
     <div class="nav-foot">
-      本地优先 · 数据留在本机<br />
       EduPi 0.1 · 高中学习智能体
     </div>
   </div>

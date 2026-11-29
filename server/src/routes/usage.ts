@@ -1,3 +1,7 @@
+/**
+ * 用量 HTTP 路由：汇总、每日趋势、成本和明细查询。
+ */
+
 import { Hono } from 'hono';
 import { usageCost, usageDaily, usageRecords, usageSummary } from '../usage/store.ts';
 import { currentLearnerId, currentRole } from '../learning/context.ts';

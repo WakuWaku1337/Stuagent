@@ -1,3 +1,5 @@
+<!-- 账号页：展示个人资料、会话管理和密码修改入口。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -20,6 +22,9 @@ function fmt(value: number): string {
   return new Date(value).toLocaleString('zh-CN', { hour12: false });
 }
 
+/**
+ * 修改当前账号密码。
+ */
 async function submitPassword(): Promise<void> {
   message.value = '';
   if (!form.currentPassword || form.newPassword.length < 6) {
@@ -43,11 +48,18 @@ async function submitPassword(): Promise<void> {
   ElMessage.success('密码已更新');
 }
 
+/**
+ * 撤销单个会话。
+ * @param sessionId 会话 ID。
+ */
 async function revoke(sessionId: string): Promise<void> {
   await auth.revokeSession(sessionId);
   ElMessage.success('已撤销该会话');
 }
 
+/**
+ * 撤销其他全部会话。
+ */
 async function revokeAll(): Promise<void> {
   await ElMessageBox.confirm('所有设备都会被退出，需要重新登录。', '退出所有设备', {
     confirmButtonText: '全部退出',

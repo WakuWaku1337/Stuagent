@@ -1,3 +1,7 @@
+/**
+ * 存储治理：统计磁盘占用、执行分级清理并启动后台 janitor。
+ */
+
 import { randomUUID } from 'node:crypto';
 import { readdir, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -236,6 +240,10 @@ function cleanupHistory(limit = 8): CleanupHistoryItem[] {
     .all(limit) as unknown as CleanupHistoryItem[];
 }
 
+/**
+ * 扫描上传/媒体目录并与数据库记录比对，生成占用明细、孤儿项和清理历史。
+ * @returns 存储统计。
+ */
 export async function storageStats(): Promise<StorageStats> {
   const scan = await scanStorage();
   const limits = storageLimits();
@@ -303,6 +311,11 @@ export async function storageStats(): Promise<StorageStats> {
   };
 }
 
+/**
+ * 删除无引用媒体/孤儿文件，或按保留天数清理旧文件；支持 dry-run，并在删除前重新检查引用。
+ * @param options 清理模式、保留天数和是否试运行。
+ * @returns 候选数量、实际删除量、释放字节和失败明细。
+ */
 export async function runCleanup(
   options: { mode?: CleanupMode; olderThanDays?: number; dryRun?: boolean } = {},
 ): Promise<CleanupResult> {
@@ -422,6 +435,9 @@ export async function runCleanup(
 
 let janitor: ReturnType<typeof setInterval> | null = null;
 
+/**
+ * 启动周期清理定时器；重复调用不会创建多个任务，间隔为 0 时关闭。
+ */
 export function startStorageJanitor(): void {
   if (janitor) return;
   const { cleanupHours, retentionDays } = storageLimits();

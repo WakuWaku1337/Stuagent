@@ -1,3 +1,7 @@
+/**
+ * 运维脚本：在空库中创建首个管理员，并受本地/显式 bootstrap 开关保护。
+ */
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';

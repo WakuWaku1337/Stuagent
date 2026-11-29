@@ -1,7 +1,10 @@
+<!-- 学习计划页面：生成计划、查看日程、勾选任务和归档。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { Calendar, CircleCheck, Delete, EditPen, Timer, TrendCharts } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { SUBJECT_OPTIONS } from '../../../shared/subjects';
 import {
   archivePlan,
   fetchPlan,
@@ -24,7 +27,12 @@ const dialogOpen = ref(false);
 const editing = ref(false);
 const submitting = ref(false);
 const savingTask = ref<string | null>(null);
-const form = reactive({ goal: '', days: 7, dailyMinutes: 30, subjects: '' });
+const form = reactive<{ goal: string; days: number; dailyMinutes: number; subjects: string[] }>({
+  goal: '',
+  days: 0,
+  dailyMinutes: 30,
+  subjects: [],
+});
 
 const typeMeta: Record<PlanTaskType, { label: string; type: 'primary' | 'success' | 'warning' | 'info' | 'danger' }> = {
   review: { label: '复习', type: 'warning' },
@@ -47,6 +55,19 @@ const dateRange = computed(() => {
 const subjectsText = computed(() =>
   plan.value?.subjects.length ? plan.value.subjects.join(' / ') : '未指定',
 );
+const planScope = computed(() => content.value?.source.scope ?? null);
+const fallbackSubjects = computed(() => planScope.value?.fallback_subjects ?? []);
+const scopeLabel = computed(() => {
+  const scope = planScope.value?.subjects ?? plan.value?.subjects ?? [];
+  return scope.length ? scope.join(' / ') : '未指定';
+});
+const scopeSourceLabel = computed(() => {
+  if (planScope.value?.subject_source === 'goal') return '由目标识别';
+  if (planScope.value?.subject_source === 'form') return '由表单填写';
+  if (planScope.value?.subject_source === 'mixed') return '目标与表单一致';
+  if (planScope.value?.subject_source === 'all') return '未指定学科';
+  return '';
+});
 const progressColor = computed(() =>
   plan.value?.status === 'completed' ? '#2c7a5b' : '#2f5bea',
 );
@@ -65,6 +86,10 @@ function isDayDone(day: PlanDay): boolean {
   return day.tasks.length > 0 && day.tasks.every((task) => task.done);
 }
 
+/**
+ * 加载计划总览与历史。
+ * @param silent 是否静默刷新。
+ */
 async function load(silent = false): Promise<void> {
   if (!silent) loading.value = true;
   errorMessage.value = '';
@@ -82,9 +107,9 @@ async function load(silent = false): Promise<void> {
 function openCreate(): void {
   editing.value = false;
   form.goal = '';
-  form.days = 7;
+  form.days = 0;
   form.dailyMinutes = 30;
-  form.subjects = '';
+  form.subjects = [];
   dialogOpen.value = true;
 }
 
@@ -94,25 +119,25 @@ function openAdjust(): void {
   form.goal = plan.value.goal;
   form.days = plan.value.days;
   form.dailyMinutes = plan.value.daily_minutes;
-  form.subjects = plan.value.subjects.join('、');
+  form.subjects = [...plan.value.subjects];
   dialogOpen.value = true;
 }
 
+/**
+ * 创建或更新计划并刷新统计。
+ */
 async function submit(): Promise<void> {
   const goal = form.goal.trim();
   if (goal.length < 2) {
     ElMessage.warning('请填写至少 2 个字的学习目标');
     return;
   }
-  const subjects = form.subjects
-    .split(/[、,，\s]+/)
-    .map((item) => item.trim())
-    .filter(Boolean);
+  const subjects = [...new Set(form.subjects.map((item) => item.trim()).filter(Boolean))];
   submitting.value = true;
   try {
     const input = {
       goal,
-      days: form.days,
+      days: form.days > 0 ? form.days : null,
       dailyMinutes: form.dailyMinutes,
       subjects,
     };
@@ -132,6 +157,10 @@ async function submit(): Promise<void> {
   }
 }
 
+/**
+ * 切换任务完成状态并重算进度。
+ * @param task 目标任务。
+ */
 async function toggleTask(task: PlanTask): Promise<void> {
   if (!plan.value || savingTask.value) return;
   savingTask.value = task.task_id;
@@ -153,6 +182,9 @@ async function toggleTask(task: PlanTask): Promise<void> {
   }
 }
 
+/**
+ * 归档当前计划。
+ */
 async function archive(): Promise<void> {
   if (!plan.value) return;
   try {
@@ -219,7 +251,7 @@ onMounted(() => {
               {{ point }}
             </el-tag>
           </div>
-          <p class="plan-subjects">学科：{{ subjectsText }}</p>
+          <p class="plan-subjects">学科：{{ subjectsText }}<span v-if="scopeSourceLabel">（{{ scopeSourceLabel }}）</span></p>
         </div>
         <div class="plan-progress">
           <el-progress
@@ -238,6 +270,15 @@ onMounted(() => {
         </div>
       </section>
 
+      <el-alert
+        v-if="fallbackSubjects.length"
+        class="scope-alert"
+        type="info"
+        :closable="false"
+        show-icon
+        :title="`${fallbackSubjects.join('、')}暂无掌握度、错题或资料，当前按通用路径安排，不会混入其他学科。`"
+      />
+
       <section class="plan-layout">
         <div class="plan-days">
           <article
@@ -253,7 +294,7 @@ onMounted(() => {
               </div>
               <div class="day-meta">
                 <el-tag size="small" effect="plain" disable-transitions>{{ day.focus }}</el-tag>
-                <span><el-icon><Timer /></el-icon>{{ day.minutes }} 分钟</span>
+                <span><el-icon><Timer /></el-icon>{{ day.planned_minutes ?? day.minutes }} / {{ plan.daily_minutes }} 分钟</span>
               </div>
             </header>
             <ul class="task-list">
@@ -268,7 +309,8 @@ onMounted(() => {
                     <el-tag size="small" effect="plain" :type="typeMeta[task.type].type" disable-transitions>
                       {{ typeMeta[task.type].label }}
                     </el-tag>
-                    <span>{{ task.title }}</span>
+                    <span class="task-name">{{ task.title }}</span>
+                    <span v-if="task.minutes" class="task-minutes">{{ task.minutes }} 分钟</span>
                   </div>
                   <p class="task-detail">{{ task.detail }}</p>
                 </div>
@@ -282,20 +324,25 @@ onMounted(() => {
             <div class="panel-head">
               <div>
                 <h2 class="panel-title">计划依据</h2>
-                <p class="panel-sub">来自掌握度、到期错题与资料库</p>
+                <p class="panel-sub">来自{{ scopeLabel }}范围内的掌握度、到期错题与资料库</p>
               </div>
             </div>
             <div class="panel-body">
+              <div class="side-row">
+                <span>作用范围</span>
+                <b>{{ scopeLabel }}</b>
+              </div>
               <div class="side-row">
                 <span>薄弱知识点</span>
                 <b>{{ content.source.weak_points.length }} 个</b>
               </div>
               <div v-if="content.source.weak_points.length" class="weak-list">
-                <div v-for="item in content.source.weak_points.slice(0, 5)" :key="item.knowledge_point" class="weak-row">
+                <div v-for="item in content.source.weak_points.slice(0, 5)" :key="`${item.subject ?? ''}-${item.knowledge_point}`" class="weak-row">
                   <span class="weak-name">{{ item.knowledge_point }}</span>
                   <span class="numeric">{{ item.probability }}%</span>
                 </div>
               </div>
+              <p v-else class="inline-empty">该范围内暂无薄弱知识点，已按目标生成基础任务</p>
               <div class="side-row">
                 <span>到期错题</span>
                 <b>{{ content.source.due_wrong }} 道</b>
@@ -363,6 +410,7 @@ onMounted(() => {
         <div class="form-grid">
           <el-form-item label="计划天数">
             <el-select v-model="form.days">
+              <el-option :value="0" label="按目标自动" />
               <el-option :value="7" label="7 天" />
               <el-option :value="14" label="14 天" />
               <el-option :value="21" label="21 天" />
@@ -380,8 +428,15 @@ onMounted(() => {
             </el-select>
           </el-form-item>
         </div>
-        <el-form-item label="涉及学科（可选）">
-          <el-input v-model="form.subjects" placeholder="数学、物理（用逗号分隔）" />
+        <el-form-item label="涉及学科（可选，可多选）">
+          <el-select
+            v-model="form.subjects"
+            multiple
+            filterable
+            placeholder="不选则按学习目标自动识别"
+          >
+            <el-option v-for="subject in SUBJECT_OPTIONS" :key="subject" :label="subject" :value="subject" />
+          </el-select>
         </el-form-item>
         <p class="dialog-note">
           {{ editing ? '调整后会按新参数重新生成每日任务，任务完成状态会重置。' : '生成新计划后，当前计划会自动归档。' }}
@@ -491,6 +546,10 @@ onMounted(() => {
   margin-top: 8px;
   font-size: 11.5px;
   color: var(--faint);
+}
+
+.scope-alert {
+  margin: 12px 0 0;
 }
 
 .plan-progress {
@@ -623,6 +682,13 @@ onMounted(() => {
   line-height: 1.5;
 }
 
+.task-minutes {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--faint);
+}
+
 .task-detail {
   margin-top: 3px;
   font-size: 11.5px;
@@ -630,7 +696,7 @@ onMounted(() => {
   line-height: 1.55;
 }
 
-.task-list li.done .task-title span:last-child {
+.task-list li.done .task-name {
   color: var(--faint);
   text-decoration: line-through;
 }

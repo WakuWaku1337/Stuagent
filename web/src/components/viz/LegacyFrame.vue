@@ -1,3 +1,5 @@
+<!-- 旧版可视化 iframe 兼容组件。 -->
+
 <script setup lang="ts">
 import type { Visualization } from '../../api/visualize';
 

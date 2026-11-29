@@ -1,3 +1,5 @@
+<!-- 统一可视化渲染分发器：按 VizDocument 类型选择二维、三维、分子或 SVG 渲染器。 -->
+
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';
@@ -43,6 +45,9 @@ const component = computed(() => {
   return ThreeScene;
 });
 
+/**
+ * 调用当前渲染器导出 PNG 并触发下载。
+ */
 async function takeScreenshot() {
   const uri = await child.value?.screenshot();
   if (!uri) {
@@ -56,6 +61,9 @@ async function takeScreenshot() {
   ElMessage.success('截图已下载');
 }
 
+/**
+ * 在容器与浏览器全屏之间切换。
+ */
 async function toggleFullscreen() {
   if (!wrap.value) return;
   if (document.fullscreenElement) await document.exitFullscreen();

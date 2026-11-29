@@ -1,3 +1,5 @@
+<!-- 练习页面：知识点选择、难度推荐、答题、判分和结果回顾。 -->
+
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -93,6 +95,9 @@ const dailyPercent = computed(() => {
   return Math.min(100, Math.round((dailyAnswered.value / practice.total) * 100));
 });
 
+/**
+ * 加载今日每日练习概览。
+ */
 async function loadDaily() {
   dailyLoading.value = true;
   try {
@@ -104,6 +109,9 @@ async function loadDaily() {
   }
 }
 
+/**
+ * 开始或复用今日练习，并把未答题目设为当前题组。
+ */
 async function beginDaily() {
   dailyStarting.value = true;
   message.value = '';
@@ -149,6 +157,9 @@ function resumeDaily() {
   dailyMode.value = true;
 }
 
+/**
+ * 按知识点、难度和数量生成练习，并创建答题会话。
+ */
 async function generate() {
   loading.value = true;
   message.value = '';
@@ -187,6 +198,10 @@ async function generate() {
   }
 }
 
+/**
+ * 提交单题；每日练习走增量判分，自选练习走会话判分。
+ * @param q 当前题目。
+ */
 async function submitQuestion(q: Question) {
   const answer = answers.value[q.question_id];
   if (!answer) {
@@ -235,6 +250,9 @@ async function submitQuestion(q: Question) {
   }
 }
 
+/**
+ * 清空当前题组、答案、结果和错误状态。
+ */
 function reset() {
   questions.value = [];
   answers.value = {};

@@ -1,3 +1,7 @@
+/**
+ * 聊天并发门限：限制全局和单用户并行生成数，超出容量时短暂排队或返回 CHAT_BUSY。
+ */
+
 import {
   AGENT_MAX_CONCURRENT,
   AGENT_MAX_CONCURRENT_PER_USER,
@@ -13,6 +17,9 @@ export interface ChatGateOptions {
   waitMs: number;
 }
 
+/**
+ * 聊天并发已满或单用户已有生成任务时返回的业务错误，HTTP 层映射为 429。
+ */
 export class ChatBusyError extends Error {
   readonly code = 'CHAT_BUSY';
 
@@ -55,6 +62,11 @@ export class ChatGate {
     };
   }
 
+  /**
+   * 获取一个聊天并发名额；单用户已满立即拒绝，全局已满时按配置排队。
+   * @param learnerId 学习者 ID。
+   * @returns 幂等释放函数。
+   */
   acquire(learnerId: string): Promise<() => void> {
     if (this.perUserFull(learnerId)) {
       return Promise.reject(new ChatBusyError('你已有正在生成的回复，请等待完成后再发送'));
@@ -102,6 +114,9 @@ export class ChatGate {
     };
   }
 
+  /**
+   * 在名额释放后按 FIFO 唤醒仍满足全局和单用户条件的等待者。
+   */
   private drain(): void {
     for (let index = 0; index < this.waiters.length; ) {
       const waiter = this.waiters[index];

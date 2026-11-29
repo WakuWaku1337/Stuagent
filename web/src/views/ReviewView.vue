@@ -1,3 +1,5 @@
+<!-- 错题复习页面：按到期时间展示错题并提交复习质量。 -->
+
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
@@ -53,6 +55,9 @@ const examCount = ref(0);
 const latestRate = ref<number | null>(null);
 const averageRate = ref<number | null>(null);
 
+/**
+ * 加载考试列表与趋势数据。
+ */
 async function load() {
   loading.value = true;
   try {
@@ -75,6 +80,9 @@ async function load() {
   }
 }
 
+/**
+ * 根据考试趋势重建图表。
+ */
 function renderChart() {
   if (!chartEl.value || !compare.value) return;
   chart ??= init(chartEl.value);
@@ -135,6 +143,9 @@ function pickFile() {
   return fileList.value[0]?.raw ?? null;
 }
 
+/**
+ * 上传整卷图片/文件并触发识别保存。
+ */
 async function recognize() {
   recognizing.value = true;
   message.value = '';
@@ -167,6 +178,10 @@ async function recognize() {
   }
 }
 
+/**
+ * 打开考试详情。
+ * @param exam 考试摘要。
+ */
 async function open(exam: ExamSummary) {
   try {
     detail.value = await api.examDetail(exam.exam_id);
@@ -177,6 +192,10 @@ async function open(exam: ExamSummary) {
   }
 }
 
+/**
+ * 生成或重新生成考试复盘报告。
+ * @param exam 考试摘要。
+ */
 async function analyze(exam: ExamSummary) {
   analyzingId.value = exam.exam_id;
   message.value = '正在生成复盘报告…';

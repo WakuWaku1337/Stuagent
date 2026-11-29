@@ -1,3 +1,7 @@
+/**
+ * 运维脚本：重置指定账号密码并使旧会话失效。
+ */
+
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';

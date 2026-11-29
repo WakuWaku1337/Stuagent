@@ -1,3 +1,7 @@
+/**
+ * 前端 VizPlan 兼容工具：把旧版可视化数据转换为 v2 文档。
+ */
+
 import { validateVizDocument } from '../../../shared/viz/schema';
 import type {
   FeatureSpec,

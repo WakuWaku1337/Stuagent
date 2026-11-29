@@ -1,10 +1,14 @@
+/**
+ * 媒体文件服务：保存与哈希去重、读取鉴权、附件解析、OCR 以及媒体引用解析。
+ */
+
 import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { db } from '../store.ts';
 import { callLlm } from '../learning/llm.ts';
 import { findVisionModel, modelOrDefault, modelSupportsVision } from '../settings/providers.ts';
-import { getSettings } from '../settings/store.ts';
+import { getAccountSettings } from '../settings/store.ts';
 import { mediaDir } from '../storage/paths.ts';
 import { checkStorageQuota } from '../storage/quota.ts';
 import { referencedMediaIds } from '../storage/refs.ts';
@@ -36,6 +40,9 @@ export interface MessageAttachment {
   ocr_text?: string;
 }
 
+/**
+ * 媒体读写或校验失败的业务异常，携带 HTTP 状态和错误码。
+ */
 export class MediaError extends Error {
   code: string;
   status: number;
@@ -68,22 +75,45 @@ function sniffImage(buffer: Buffer): { mime: string; ext: string } | null {
   return null;
 }
 
+/**
+ * 生成媒体访问 URL。
+ * @param mediaId 媒体 ID。
+ * @returns `/api/media/:id` 路径。
+ */
 export function mediaUrl(mediaId: string): string {
   return `/api/media/${mediaId}`;
 }
 
+/**
+ * 读取当前学习者的媒体记录。
+ * @param mediaId 媒体 ID。
+ * @param learnerId 所有者，默认当前上下文。
+ * @returns 媒体行或 undefined。
+ */
 export function getMedia(mediaId: string, learnerId = currentLearnerId()): MediaRow | undefined {
   return db
     .prepare('SELECT * FROM media WHERE media_id = ? AND learner_id = ?')
     .get(mediaId, learnerId) as unknown as MediaRow | undefined;
 }
 
+/**
+ * 按内容哈希查找当前学习者的媒体，用于去重。
+ * @param hash 内容哈希。
+ * @param learnerId 所有者。
+ * @returns 媒体行或 undefined。
+ */
 export function getMediaByHash(hash: string, learnerId = currentLearnerId()): MediaRow | undefined {
   return db
     .prepare('SELECT * FROM media WHERE hash = ? AND learner_id = ? ORDER BY created_at LIMIT 1')
     .get(hash, learnerId) as unknown as MediaRow | undefined;
 }
 
+/**
+ * 删除媒体记录和磁盘文件。
+ * @param mediaId 媒体 ID。
+ * @param learnerId 所有者。
+ * @returns 释放的字节数。
+ */
 export async function removeMedia(mediaId: string, learnerId = currentLearnerId()): Promise<number> {
   const row = getMedia(mediaId, learnerId);
   if (!row) return 0;
@@ -96,6 +126,11 @@ export async function removeMedia(mediaId: string, learnerId = currentLearnerId(
   return row.size;
 }
 
+/**
+ * 批量释放已无消息/可视化引用的媒体。
+ * @param mediaIds 候选媒体 ID。
+ * @returns 删除数量和释放字节数。
+ */
 export async function releaseUnreferencedMedia(
   mediaIds: string[],
 ): Promise<{ removed: number; bytes: number }> {
@@ -112,6 +147,11 @@ export async function releaseUnreferencedMedia(
   return { removed, bytes };
 }
 
+/**
+ * 校验图片签名与大小，按内容哈希去重后落盘。
+ * @param file 上传图片。
+ * @returns 媒体记录。
+ */
 export async function saveImage(file: File): Promise<MediaRow> {
   if (file.size === 0) throw new MediaError('IMAGE_EMPTY', '图片为空', 400);
   if (file.size > MAX_IMAGE_BYTES) {
@@ -152,6 +192,11 @@ export async function saveImage(file: File): Promise<MediaRow> {
   return getMedia(mediaId)!;
 }
 
+/**
+ * 按顺序解析媒体 ID，并过滤不属于当前学习者的记录。
+ * @param mediaIds 媒体 ID 列表。
+ * @returns 有效媒体行。
+ */
 export function resolveMedia(mediaIds: string[]): MediaRow[] {
   return mediaIds.map((id) => {
     const row = getMedia(id);
@@ -160,10 +205,21 @@ export function resolveMedia(mediaIds: string[]): MediaRow[] {
   });
 }
 
+/**
+ * 读取媒体文件字节。
+ * @param row 媒体记录。
+ * @returns 文件 Buffer。
+ */
 export async function readMediaFile(row: MediaRow): Promise<Buffer> {
   return readFile(join(mediaDir, row.stored_name));
 }
 
+/**
+ * 把媒体记录转换为前端消息附件视图。
+ * @param row 媒体记录。
+ * @param ocrText 可选 OCR 文本。
+ * @returns 附件对象。
+ */
 export function toAttachment(row: MediaRow, ocrText?: string): MessageAttachment {
   return {
     type: 'image',
@@ -176,6 +232,11 @@ export function toAttachment(row: MediaRow, ocrText?: string): MessageAttachment
   };
 }
 
+/**
+ * 安全解析持久化的附件 JSON。
+ * @param raw JSON 字符串。
+ * @returns 附件数组；损坏时返回空数组。
+ */
 export function parseAttachments(raw: string | null | undefined): MessageAttachment[] {
   if (!raw) return [];
   try {
@@ -196,7 +257,14 @@ export function parseAttachments(raw: string | null | undefined): MessageAttachm
 export function resolveOcrModel(): string {
   const envModel = process.env.LLM_OCR_MODEL?.trim();
   if (envModel) return envModel;
-  const settings = getSettings();
+  const settings = getAccountSettings();
+  if (settings.source === 'none') {
+    throw new MediaError(
+      'MODEL_NOT_CONFIGURED',
+      '尚未配置模型或 API Key，请先在“我的模型”完成配置',
+      409,
+    );
+  }
   const current = modelOrDefault(settings.provider, settings.model);
   if (modelSupportsVision(current)) return current.id;
   const vision = findVisionModel(settings.provider);

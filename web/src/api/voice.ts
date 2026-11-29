@@ -1,3 +1,7 @@
+/**
+ * 语音 API 客户端：ASR 状态、音频转写和 TTS 合成。
+ */
+
 import { http } from './http';
 
 export interface AsrStatus {
@@ -13,11 +17,20 @@ export interface SpeechResult {
   volume?: number;
 }
 
+/**
+ * 检查本地 ASR 模型是否就绪。
+ * @returns 状态与提示。
+ */
 export async function asrStatus(): Promise<AsrStatus> {
   const { data } = await http.get<AsrStatus>('/api/asr', { timeout: 8000 });
   return data;
 }
 
+/**
+ * 上传 WAV 并转写为文字。
+ * @param audio 16k 单声道 WAV。
+ * @returns 识别文本。
+ */
 export async function transcribeAudio(audio: Blob): Promise<string> {
   const form = new FormData();
   form.append('audio', audio, 'voice.wav');
@@ -27,6 +40,13 @@ export async function transcribeAudio(audio: Blob): Promise<string> {
   return text;
 }
 
+/**
+ * 请求 TTS；服务端返回音频时生成 Blob URL，否则提示前端使用浏览器合成。
+ * @param text 朗读文本。
+ * @param rate 语速。
+ * @param volume 音量。
+ * @returns 合成模式及可选音频 URL。
+ */
 export async function synthesizeSpeech(
   text: string,
   rate: number,

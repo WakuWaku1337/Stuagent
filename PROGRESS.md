@@ -1,10 +1,87 @@
 # 智学 实施进度
 
-当前阶段：多用户上线加固（2026-11-13，PR #2）已完成并部署到 `8.148.185.212`；文档—代码一致性整改、公式渲染与函数可视化修复、统一可视化生成方案重构（VizPlan v2 全类型 strict schema + 像素基线 CI）均已完成；快模型分级路由仍未接入主对话，复盘多图/导出、可视化动画、MCP 重连/日志等仍为未实现
+当前阶段：多用户上线加固（2026-11-13，PR #2）已完成并部署到 `8.148.185.212`；RAG 数据治理（清洗/质量门/去重/冲突/版本/Milvus v3/管理端/冲突感知引用）已完成本地实现、自检并同步生产（v3）；2026-11-29 完成治理台质量事件中文化、文件名关联与教材版本/权威等级自动识别并同步生产，番茄钟专注功能已发布生产；公式渲染、统一可视化重构均已完成；快模型分级路由仍未接入主对话，复盘多图/导出、可视化动画、MCP 重连/日志等仍为未实现
 
 公开注册：开发默认开放（`REGISTRATION_OPEN=1`）；生产 `8.148.185.212` 已设 `REGISTRATION_OPEN=0`，由管理员建号
 
 密码策略：注册、改密、管理员重置统一放宽为 6–128 位；README 已按 v0.30 重写（2026-11-08）
+
+## 2026-11-29 · 番茄钟专注功能（T1–T7）
+
+- 施工文档：`施工文档-番茄钟专注功能.md`；GitHub #4–#10 已全部关闭。
+- 服务端：`focus_sessions` / `focus_settings` 及索引；`/api/focus` 提供 state/stats/start/settings/pause/resume/takeover/complete/skip；服务端权威计时、跨窗口接管（`409 FOCUS_CONTROLLED_ELSEWHERE`）、休息循环、计划任务校验（`422 FOCUS_TASK_INVALID`）与统计聚合（`completed + elapsed>=30s`、按任务/学科筛选、`Asia/Shanghai`）。
+- 前端：桌面侧栏迷你计时器；手机 900px 以下顶栏胶囊 + 底部 `el-drawer`；桌面浮层与手机弹层共用 `FocusPanel`；15/25/45 分钟档、4 轮长休、待休息手动开始、任务选择/完成确认、统计筛选、系统通知降级。
+- 提醒：到点提示音（用户手势解锁）、运行期标签标题倒计时、移动端振动；HTTP 非安全上下文隐藏系统通知开关并显示说明。已有会话不回溯修改时长；关闭页面只结算不补开休息。
+- 校验：`npm run check:focus --workspace server` 32/32 PASS；`vue-tsc` 与 Web 构建通过；桌面 939 / 手机 390 实测开始、暂停、继续、刷新恢复、任务确认、统计面板、Tab 焦点与 Esc 关闭；音频解锁后无 AudioContext 告警。
+- 边界：考试复盘扫描已取消，`/review` 上传流程不动；生产 HTTPS 未配置，系统通知仅在安全上下文可用。
+- 生产：新镜像 `sha256:3310709e90772332107942cf8688c7fc9123d7129b039d67bd3606d89598939a`，前端入口 `index-DCQMLlv0.js` / CSS `index-6CQq9ICV.css`；容器 `healthy`，`/health`、首页与前端资源均 200；生产登录态已验证桌面 939 与手机 390 的开始、暂停、继续、跳过，手机顶栏胶囊与账号入口正常，HTTP 系统通知降级文案正常；回滚标签 `docker-edu-agent:rollback-20261129-focus`，数据库备份 `/opt/edu-agent-backups/edu-2026-11-29T05-56-19-focus-pre.db`。
+
+## 2026-11-29 · 工程护栏（retro 落地）
+
+- 提交边界：写入 `docs/agents/issue-tracker.md`——一 ticket 一 commit、分支 `ticket/NN-slug`、合并前 `git status` 干净。本次番茄钟 8 个新文件 + 6 处接线全堆在工作区，review 与 PR 只能手工圈范围。
+- review 规则：新增 `CODING_STANDARDS.md`（单实例副作用、业务冲突不是错误、自检断言对齐验收口径、读路径不写库），`AGENTS.md` 加一行指针；机械项明确交给 CI。
+- CI：新增 `.github/workflows/ci.yml`，`server/src/**`、`server/scripts/**`、`web/**`、`shared/**` 改动跑 `tsc --noEmit` + Web 构建 + `check:focus`；原有 `viz-ci.yml` 不动。首次 push 后需看 GitHub 侧实际运行结果。
+- `check-focus` 改为默认 `mkdtemp` 临时库，不设 `EDU_DATA_DIR` 也能跑，仍支持显式指定；不设环境变量实测 32/32 PASS。
+- 生产文档：新增 `docs/agents/deploy.md`（备份、回滚标签、逐文件 scp、远程查库传脚本不内联、验收账号清理仅限无资料账号的 5 张表）。
+- 换行：新增 `.gitattributes`（`* text=auto eol=lf`），消除每条 git 命令约 90 行 CRLF 警告。
+- 未做：eslint/prettier（全仓库尚未格式化，一次性接入会炸出大量改动，需单独一轮）；`user:delete` 脚本（涉及 27 张带 `learner_id` 的表、`uploads` 与向量库，先文档化清理边界）。
+
+## 2026-11-29 · 治理台质量事件与元数据识别
+
+- 施工文档：`施工文档-RAG数据治理.md` 附录 E。
+- 质量事件：`/api/governance/quality-events` 左连接 `documents` 返回 `filename`；治理台「文档」列显示上传文件名，缺失时回退 UUID；阶段/指标/动作全部中文化，值/阈值最多保留两位小数。
+- 元数据：新增 `inferEdition()` / `inferAuthorityTier()`，上传和重解析时从文件名/来源路径补齐教材版本与权威等级；等级口径 0 国家教材/课标、1 官方教辅/真题、2 校本/机构、3 用户/AI。质量门仍按 `authority_tier <= 2` 判权威性。
+- 生产修正：人教版高中化学必修一 `f9ff86b5-bd59-4b55-9a51-757ca1a7707a` 的 `edition` 补为「人教版」、`authority_tier` 由 3 改为 0；`metadata_grade_or_edition` / `metadata_authority` 均由 0/待复核转为 1/通过，质量分 78.8 → 81.3，13 条质量事件全部 `pass`，文档保持 `published`。
+- 验收：`vue-tsc` 与 Web 构建通过；生产资产 `GovernanceView-8yAWvf9V.js` / `GovernanceView-OlDO5kGx.css`，容器 `healthy`，`/health` 与 `/governance` 均 200。数据修正前备份 `/opt/edu-agent/edu.db.bak-quality-20261129-111527`、`/opt/edu-agent/edu.db.bak-authority-20261129-112455`。
+- 边界：版本/等级仅从文件名推断，文件名无标记时仍按用户上传 3；历史文档需重解析或脚本回填，未做封面/正文级识别。
+
+## 2026-11-27 · RAG 数据治理（清洗 / 质量门 / 冲突 / 版本 / 检索）
+
+- 施工文档：`施工文档-RAG数据治理.md`（G0–G9）。
+- 数据模型：`documents` 增加 `content_hash/version/edition/publisher/authority_tier/effective_from/effective_to/supersedes/language/quality_score/governance_status/license/visibility`；`chunks` 增加 `content_hash/heading_path/bbox/role/start_ms/end_ms/quality_score/conflict_group/canonical_chunk_id/governance_status/embedding_model/embedding_version/simhash`；新增 `conflicts/quality_events/governance_events/source_rules/term_aliases`。
+- 清洗：新增 `documents/clean.ts`，处理页眉页脚、页码、水印广告、PDF 断行、全半角、跨页重复段落，公式片段受保护；接入上传、重解析、OCR 重建三条路径。
+- 质量门：新增 `documents/quality.ts`，OCR 40 / 文本 30 / 结构 20 / 元数据 10；≥80 自动发布，60–79 待复核，<60 隔离；低质量文档只落切片不建向量，事件写 `quality_events`。
+- 去重：文件级 sha256；chunk 级 `content_hash` + SimHash 64 位（汉明 ≤3）；同 edition 才去重，重复切片标 `duplicate` 并指向 canonical，保留审计不建向量。
+- 冲突：新增 `governance/conflicts.ts`，同知识点候选 top-N → 数值规则 → LLM 三分类 → `conflicts`；冲突双方证据保留，不合并、不删除；后台任务新增 `governance` 类型。
+- 冲突感知引用：`searchKnowledge` 从 SQLite 读取 `chunks.conflict_group` 与 `conflicts.status`，附加到 `Citation`；聊天引用卡片标记“未决/已裁决冲突”，`buildCitationContext` 提示模型说明来源差异；冲突扫描/裁决后清理 RAG 与答案缓存。
+- 版本/API：`supersedes` 串版本链；发布新版本自动废弃旧版本并删旧向量；新增 `/api/governance/*`（概览、文档、发布/废弃/重扫、冲突裁决、质量事件、版本链）；管理端新增 `GovernanceView.vue`。
+- 检索：`RAG_COLLECTION_VERSION` 支持 `v3`，新增 `grade/authority_tier/doc_version/role/governance_status/conflict_group/start_ms/end_ms`；默认过滤 `published && role != answer`，问答案/解析时放开答案角色；权威加权 0.10、时效 0.02、每文档最多 2 片。
+- 缓存：`answerCacheKey` 加入 `documentVersionSet`，发布/废弃/重建后旧缓存不再命中。
+- 迁移：新增 `scripts/migrate-governance.ts`（默认 dry-run，`--apply` 写库）；本地 5 文档 / 558 切片已回填，`content_hash_missing=0`、`simhash_missing=0`；新增 `scripts/reindex-governance.ts`（默认 dry-run，`--apply` 按当前 collection 重建已发布文档）。
+- 生产：2026-11-27 已同步到 `8.148.185.212` 并重建镜像；迁移 2 文档 / 553 切片，`RAG_COLLECTION_VERSION=v3` 重建 2 文档成功；容器 `healthy`，`/health` 200，治理 API 未授权返回 401，v3 检索返回化学与数学引用，实际 query 返回 553 个 `chunk_id`；生产 `check:multiuser:all` 全 PASS（临时目录，不影响生产库）。
+- 冲突落库修正：`preferred_chunk_id` 改为按候选原始顺序映射，避免 `chunk_a/chunk_b` 排序后偏好错位；冲突扫描显式使用文档 `learner_id`，避免管理员代扫时写入当前账号；`check:governance` 增加回归项。
+- 校验：新增 `scripts/check-governance.ts`，14/14 PASS；`npx tsc -p server/tsconfig.json --noEmit` 0 error；`npm run build --workspace web` 通过；`check-config-keys` / `check-docs` / `check-api-docs` 全 PASS；生产容器内 `check:governance` 同样 14/14 PASS。
+- 剩余：冲突检测的 LLM 判定质量需用真实教材对做人工抽检；生产 HTTPS 证书仍未配置。
+
+## 2026-11-25 · 学习计划学科错配治理
+
+- 施工文档：`施工文档-学习计划学科错配治理.md`（v0.1）。
+- 事故：目标“2个月通过英语六级”、学科“英语”，计划摘要/重点/任务/依据全为数学，0/181 项、60 天、每天 30 分钟。
+- 根因：`buildContent()` 取全账号 `mastery` 与到期错题；`subjectPoints` 的“英语基础”排在数学薄弱点后并被 `slice(0,8)` 截断；每日固定 `review+wrongbook+practice`，`181=60×3+1`；`PlanTask` 无 `subject/minutes`，页面“控制在设定时长内”无后端校验。
+- 口径：新增 `shared/subjects.ts`、`subject-goal.ts`（目标/学科/截止天数解析，冲突返回 `PLAN_SUBJECT_MISMATCH`）；`plan-scope.ts` 只读归因（题库 subject → 错题快照 → 学科关键词），指定学科排除其他学科证据并记录 `excluded/fallback_subjects`；v0.1 不新增 `mastery.subject`/`wrong_records.subject` 列。
+- 策略：`plan-strategies.ts` 英语 30 分钟正常日词汇 15+听力/阅读 15，写作日写作 20+词汇 10，第 7 天模考/复盘 30；数学错题/复习/练习各 10；按优先级打包，单任务分钟数≤剩余预算，每日总分钟≤设定值。
+- 计划：`plan.ts` 先 build+validate 再归档旧计划；任务/日/重点写入 `subject/minutes/planned_minutes`；`focus_details` 按学科分组，指定学科跨科任务以 `PLAN_SCOPE_INVALID`(500)、预算越界 `PLAN_BUDGET_INVALID`(500)、空日 `PLAN_DAY_EMPTY`(500) 拒绝；`previewPlanContent()` 供迁移 dry-run。
+- API/UI：`routes/plan.ts` 保留 400/500 状态；`web/api/plan.ts` 补齐类型；`PlanView.vue` 学科改下拉多选、天数默认“按目标自动”、展示 `scope/fallback/planned_minutes`，计划依据按学科范围统计。
+- 校验：`npm run check:plan --workspace server` 13/13 PASS；`npm run check:plan-scope --workspace server` 22/22 PASS（英语 60 天 111 任务、数学证据 excluded 3/1/1、任务全部英语、预算≤30、冲突拒绝且旧计划不被归档）；`npx tsc -p server/tsconfig.json --noEmit` 0 error；`npm run build --workspace web` 通过。
+- 迁移：新增 `scripts/migrate-plan-scope.ts`（默认 dry-run，`--apply`/`--all`/`--plan`/`--rebuild-progress`/`--report`）；本地 `8edb38c6-b45b-4fd1-9d0a-c2ab8233fa27`（数学 14 天/30 分钟/0 进度）`--all --apply` 重建，plan_id 保留，`leaked_tasks` 50 → 0，复核 `activity_plans_with_leakage=0`。
+- 生产：2026-11-25 已同步到 `8.148.185.212` 并重建镜像，容器 `healthy`；生产活动计划 `aa05278f-35b8-4efc-91c1-22ec00477ea3`（英语六级，60 天/30 分钟/0 进度）已 `--all --apply` 重建，`leaked_tasks` 181 → 0，0/111 项，摘要/重点/任务全部为英语，`excluded` 为数学 5/6/2；两套归档计划只审计不改写。
+- 生产校验：容器内 `check:plan` 13/13 PASS、`check:plan-scope` 22/22 PASS；`/health` 返回 ok；`PlanView-DLe36wVG.js` 已为新构建产物。
+- 备份：本地 `server/data/backups/edu-2026-11-25T10-04-19.db` 与 `uploads-2026-11-25T10-04-19`；生产 `/opt/edu-agent-backups/edu-2026-11-25T10-43-07.db`、`uploads-2026-11-25T10-43-07`、`code-before-plan-scope-2026-11-25.tar.gz` 与迁移报告。
+- 剩余：英语模板文案与“有进度旧计划默认不动”仍待产品/教研拍板；生产 HTTPS 证书仍未配置。
+
+## 2026-11-25 · PDF 公式切片与检索乱码治理
+
+- 施工文档：`施工文档-PDF公式切片与检索乱码治理.md`（v0.1）。
+- 切片：新增 `documents/math-text.ts`，公式作为原子单元；`chunker.ts` 重写为 800 字打包 + 完整单元 overlap，禁止字符级截断；`ChunkDraft` 增加 `text_plain`。
+- 存储：`chunks` 增加 `text_plain`，旧库自动 `ALTER TABLE`；解析入口统一 `compactMath`；OCR 提示词要求公式完整定界，分段函数/对齐环境用 LaTeX。
+- 检索：Milvus 新增 v2 collection（`edu_chunks_v2` / `edu_chunks_v2_<learner>`），`text` 仅展示，`text_plain` 走 jieba + BM25；embedding、精排、snippet 用 plain，完整原文只进服务端引用上下文。
+- 引用：`Citation.content` 仅供 `buildCitationContext`；SSE、消息落库、答案缓存与 `/api/knowledge/search` 均在出口裁剪。
+- 旧消息：迁移脚本同时清洗 `messages.citations`（4 条消息 / 21 个引用）；2 个从公式中段开始的旧碎片替换为“请重新提问”提示。
+- 迁移：新增 `scripts/migrate-chunks-math.ts`（默认 dry-run，`--apply`/`--doc`/`--learner`/`--all`/`--version`/`--skip-index`/`--report`）；本地 `--all --apply --version v2` 已执行，SQLite 688 → 558 片，目标 108 页 PDF 413 → 374 片，断片 27 → 0，`plain_empty=0`，v2 索引 558 条。
+- 校验：新增 `scripts/check-chunk-math.ts`，`npm run check:chunk-math --workspace server` ALL PASS；`check-documents.ts` ALL PASS；`npx tsc -p server/tsconfig.json --noEmit` 0 error；`check-rag search "基本不等式 e^x ≥ x+1"` 返回 p99 可读引用。
+- 配置：`server/.env` 已设 `RAG_COLLECTION_VERSION=v2`；旧 `edu_chunks*` 保留用于 7 天回滚窗口。
+- 备份：`server/data/backups/edu-2026-11-25T07-09-33.db` 与 `uploads-2026-11-25T07-09-33`。
+- 剩余：前端引用列表人工抽查、生产 `8.148.185.212` 尚未同步本次迁移；化学 PDF 仍有 16 片字体缺 ToUnicode 的乱码，已与公式断片分开统计。
 
 ## 2026-11-15 · 回复截断与续写公式渲染修复
 
@@ -449,7 +526,7 @@
 关键决策与偏离（需评审知悉）：
 1. 安全为自研轻量策略（规则 + 脱敏 + 流式过滤），未接入 SuperAgent 安全 SDK（设计与 §4.3 均标注其为 P2 可选）。
 2. 课件未移植 edulab 工程；2026-11-08 按 §6.14 合并为统一可视化引擎后，不再由 LLM 生成单文件 HTML，也不再让模型生成 spec，改为「按题目内容确定性建模 → 纯主题回退预置 → 解析不到不出图」，由 Three.js/function-plot/3Dmol/SVG 共用渲染器渲染；旧的单文件 HTML 课件保留为只读 legacy 项（沙箱 iframe + CSP），不再生成新的 HTML 课件。
-3. 文档上传内容未做 PII 脱敏（仅对话链路），文档切片进入向量库前未过滤敏感信息。
+3. 文档上传内容当时未做 PII 脱敏（仅对话链路默认脱敏），文档切片进入向量库前未过滤敏感信息；v0.31 起可设 `DOCUMENT_PII_REDACT=1` 在切片前脱敏（默认仍关闭，开启后引用不可回查原文）。
 4. 危险工具拦截未实现：当前工具集无 bash/edit 等系统级工具。
 5. 评测集为 8 题小样本、单一标注来源，指标用于回归而非学术评测。
 6. setup-matt-pocock-skills 配置已写入 AGENTS.md 与 docs/agents/*（GitHub 追踪器、默认标签、单上下文域文档）。

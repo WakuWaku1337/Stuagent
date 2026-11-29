@@ -1,3 +1,7 @@
+/**
+ * 全局样式：定义主题变量、布局、通用控件、响应式规则和可视化容器样式。
+ */
+
 :root {
   --font-sans: 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
   --font-serif: 'Source Han Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
@@ -17,7 +21,7 @@
   --accent-soft: #edf1ff;
   --success: #2c7a5b;
   --success-soft: #e9f4ef;
-  --warning: #a86a1f;
+  --warning: #8a5514;
   --warning-soft: #fbf1e2;
   --danger: #b4443c;
   --danger-soft: #fbeeed;
@@ -41,7 +45,7 @@
   --el-color-primary-dark-2: #2549bb;
   --el-color-success: #2c7a5b;
   --el-color-success-light-9: #e9f4ef;
-  --el-color-warning: #a86a1f;
+  --el-color-warning: #8a5514;
   --el-color-warning-light-9: #fbf1e2;
   --el-color-danger: #b4443c;
   --el-color-danger-light-9: #fbeeed;
@@ -49,7 +53,7 @@
   --el-text-color-primary: #15202b;
   --el-text-color-regular: #3b4854;
   --el-text-color-secondary: #6b7681;
-  --el-text-color-placeholder: #98a2ab;
+  --el-text-color-placeholder: var(--muted);
   --el-border-color: #dfe4e1;
   --el-border-color-light: #e7ebe9;
   --el-border-color-lighter: #eef1ef;
@@ -213,6 +217,16 @@ select {
   background: #f6f8f7;
 }
 
+/* 配置表单页保持纯纸面，避免网格与输入框争夺注意力。 */
+.canvas.is-model {
+  background-image: none;
+}
+
+/* 治理台以表格为主，网格只增加噪声，不提供对齐参考。 */
+.canvas.is-governance {
+  background-image: none;
+}
+
 .mobile-menu {
   display: none;
 }
@@ -288,9 +302,9 @@ select {
 .brand-tag {
   display: block;
   margin-top: 2px;
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  color: rgba(255, 255, 255, 0.42);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.58);
 }
 
 .nav {
@@ -310,9 +324,9 @@ select {
 
 .nav-group-label {
   padding: 0 12px 6px;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.36);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.58);
 }
 
 .nav-item {
@@ -364,9 +378,883 @@ select {
   position: relative;
   padding: 14px 22px 20px;
   border-top: 1px solid var(--rail-line);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.focus-dock {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px 12px 20px;
+  border-top: 1px solid var(--rail-line);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.focus-dock-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.focus-dock-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.focus-dock-time {
+  font-family: var(--font-num);
+  font-size: 18px;
+  line-height: 1.05;
+  color: rgba(255, 255, 255, 0.92);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.focus-dock-button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.focus-dock-button:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+}
+
+.focus-dock-button:focus-visible {
+  outline: 2px solid #9fb3ff;
+  outline-offset: 2px;
+}
+
+.focus-dock-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.focus-dock-button.primary {
+  border-color: transparent;
+  background: #2f5bea;
+  color: #fff;
+}
+
+.focus-dock-button.primary:hover {
+  background: #3c67f0;
+}
+
+.focus-dock-button.quiet {
+  border-color: transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.focus-dock-button.quiet:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.focus-dock-button.takeover {
+  width: auto;
+  padding: 0 9px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  border-color: rgba(159, 179, 255, 0.35);
+  background: rgba(47, 91, 234, 0.18);
+  color: #dbe4ff;
+}
+
+.focus-dock-button.takeover:hover {
+  border-color: rgba(159, 179, 255, 0.6);
+  background: rgba(47, 91, 234, 0.3);
+}
+
+.focus-dock-button.rest {
+  border-color: transparent;
+  background: #2f5bea;
+  color: #fff;
+}
+
+.focus-dock-button.rest:hover {
+  background: #3c67f0;
+}
+
+.focus-dock-button.skip-rest {
+  width: auto;
+  padding: 0 7px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.focus-settings {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% + 10px);
+  left: 10px;
+  z-index: 20;
+  padding: 12px 12px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: #0d1b2a;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
+}
+
+.focus-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.focus-settings-head button {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+}
+
+.focus-settings-head button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.focus-panel-tabs {
+  display: flex;
+  gap: 3px;
+  margin: 2px 0 6px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.focus-panel-tabs button {
+  flex: 1;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.focus-panel-tabs button:hover {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.focus-panel-tabs button.active {
+  background: rgba(47, 91, 234, 0.28);
+  color: #fff;
+}
+
+.focus-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.focus-setting-label {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.focus-duration {
+  display: flex;
+  gap: 4px;
+}
+
+.focus-duration button {
+  width: 38px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.focus-duration button:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.focus-duration button.active {
+  border-color: rgba(120, 151, 255, 0.65);
+  background: rgba(47, 91, 234, 0.3);
+  color: #fff;
+}
+
+.focus-switch-row {
+  cursor: pointer;
+}
+
+.focus-switch {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background 0.16s ease;
+}
+
+.focus-switch span {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.82);
+  transition: transform 0.16s ease;
+}
+
+.focus-switch.on {
+  background: #2f5bea;
+}
+
+.focus-switch.on span {
+  transform: translateX(13px);
+  background: #fff;
+}
+
+.focus-settings-note {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 10px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.42);
+}
+
+.focus-task-picker {
+  padding: 8px 0 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.focus-task-list {
+  display: flex;
+  max-height: 142px;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  overflow: auto;
+}
+
+.focus-task-item {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.focus-task-item:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.focus-task-item.active {
+  border-color: rgba(120, 151, 255, 0.55);
+  background: rgba(47, 91, 234, 0.22);
+  color: #fff;
+}
+
+.focus-task-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-task-meta {
   color: rgba(255, 255, 255, 0.4);
+  font-size: 9.5px;
+}
+
+.focus-task-empty {
+  margin: 2px 0;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.focus-task-confirm {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% + 10px);
+  left: 10px;
+  z-index: 30;
+  padding: 12px;
+  border: 1px solid rgba(159, 179, 255, 0.34);
+  border-radius: 12px;
+  background: #0d1b2a;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
+}
+
+.focus-task-confirm.invalid {
+  border-color: rgba(214, 168, 96, 0.4);
+}
+
+.focus-task-confirm-kicker {
+  margin: 0;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: rgba(159, 179, 255, 0.86);
+}
+
+.focus-task-confirm-title {
+  margin: 4px 0 0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.focus-task-confirm-copy {
+  margin: 4px 0 0;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.focus-task-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.focus-task-confirm-actions button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.focus-task-confirm-actions button.primary {
+  border-color: transparent;
+  background: #2f5bea;
+  color: #fff;
+}
+
+.focus-task-confirm-actions button.primary:hover {
+  background: #3c67f0;
+}
+
+.focus-task-confirm-actions button.quiet:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.focus-task-link {
+  display: inline-flex;
+  height: 26px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid rgba(159, 179, 255, 0.32);
+  border-radius: 7px;
+  color: #dbe4ff;
+  font-size: 10.5px;
+  text-decoration: none;
+}
+
+.focus-task-link:hover {
+  background: rgba(47, 91, 234, 0.18);
+}
+
+.focus-stats {
+  padding-top: 4px;
+}
+
+.focus-stats-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px 0;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.focus-stats-state p {
+  margin: 0;
+}
+
+.focus-stats-state button {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid rgba(159, 179, 255, 0.34);
+  border-radius: 6px;
+  background: transparent;
+  color: #dbe4ff;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.focus-stats-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.focus-stats-metrics > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 7px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.focus-stats-metrics strong {
+  color: #fff;
+  font-family: var(--font-num);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-stats-metrics span {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 9px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-stats-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.focus-stats-filters label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.focus-stats-filters label > span {
+  width: 24px;
+  flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 10px;
+}
+
+.focus-stats-filters select {
+  min-width: 0;
+  flex: 1;
+  height: 25px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: #0b1725;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10px;
+  outline: none;
+}
+
+.focus-stats-filters select:focus-visible {
+  border-color: rgba(159, 179, 255, 0.65);
+}
+
+.focus-stats-heading {
+  margin: 7px 0 5px;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.focus-stats-chart {
+  display: flex;
+  height: 66px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 0 2px 2px;
+}
+
+.focus-stat-day {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.focus-stat-track {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 48px;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.focus-stat-track span {
+  display: block;
+  width: 8px;
+  min-height: 1px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, #6f8cff, #2f5bea);
+  transition: height 0.2s ease;
+}
+
+.focus-stat-label {
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 8.5px;
+  line-height: 1;
+}
+
+.focus-stats-recent {
+  max-height: 148px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.focus-stats-recent li {
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.focus-stats-recent li:first-child {
+  border-top: 0;
+}
+
+.focus-record-title {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 9px;
+  line-height: 1.3;
+}
+
+.focus-stats-empty {
+  margin: 0;
+  padding: 12px 0 4px;
+  color: rgba(255, 255, 255, 0.38);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* ---------- Focus mobile ---------- */
+.focus-mobile-trigger {
+  display: none;
+  height: 30px;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.focus-mobile-trigger:hover {
+  border-color: #c9d4ea;
+  background: #f8faff;
+}
+
+.focus-mobile-trigger:focus-visible {
+  outline: 2px solid rgba(47, 91, 234, 0.35);
+  outline-offset: 2px;
+}
+
+.focus-mobile-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.focus-mobile-dot.active {
+  background: #2f5bea;
+  box-shadow: 0 0 0 3px rgba(47, 91, 234, 0.14);
+}
+
+.focus-mobile-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.focus-mobile-time {
+  font-family: var(--font-num);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.focus-mobile-sheet .el-drawer__body {
+  padding: 0;
+  background: #0d1b2a;
+  overflow-y: auto;
+}
+
+.focus-mobile-modal {
+  background: rgba(13, 27, 42, 0.52);
+}
+
+.focus-sheet {
+  min-height: 100%;
+  padding: 8px 18px calc(22px + env(safe-area-inset-bottom));
+  color: #fff;
+}
+
+.focus-sheet-grip {
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.focus-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.focus-sheet-kicker {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: rgba(159, 179, 255, 0.82);
+}
+
+.focus-sheet-task {
+  max-width: 280px;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 11.5px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.focus-sheet-head > button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+}
+
+.focus-sheet-head > button:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.focus-sheet-timer {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.focus-sheet-timer > span:first-child {
+  font-size: clamp(42px, 15vw, 62px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.focus-sheet-state {
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.focus-sheet-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.focus-sheet-actions button {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.focus-sheet-actions button.primary {
+  flex: 1;
+  border-color: transparent;
+  background: #2f5bea;
+  color: #fff;
+}
+
+.focus-sheet-actions button.quiet {
+  padding: 0 11px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+}
+
+.focus-sheet-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.focus-sheet-confirm {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid rgba(159, 179, 255, 0.34);
+  border-radius: 10px;
+  background: rgba(47, 91, 234, 0.12);
+}
+
+.focus-sheet-confirm.invalid {
+  border-color: rgba(214, 168, 96, 0.4);
+  background: rgba(214, 168, 96, 0.08);
+}
+
+.focus-sheet-confirm .focus-task-confirm-actions button {
+  height: 30px;
+  font-size: 11.5px;
+}
+
+.focus-sheet .focus-panel-tabs {
+  margin-top: 2px;
+}
+
+.focus-sheet .focus-panel-tabs button {
+  height: 32px;
+  font-size: 12px;
+}
+
+.focus-sheet .focus-setting {
+  padding: 11px 0;
+  font-size: 12.5px;
+}
+
+.focus-sheet .focus-duration button {
+  width: 44px;
+  height: 30px;
+  font-size: 12px;
+}
+
+.focus-sheet .focus-task-list {
+  max-height: 180px;
+}
+
+.focus-sheet .focus-task-item {
+  padding: 8px 9px;
+  font-size: 11.5px;
+}
+
+.focus-sheet .focus-stats-metrics strong {
+  font-size: 20px;
+}
+
+.focus-sheet .focus-stats-metrics span {
+  font-size: 10px;
+}
+
+.focus-sheet .focus-stats-chart {
+  height: 80px;
+}
+
+.focus-sheet .focus-stat-track {
+  height: 58px;
 }
 
 /* ---------- Page scaffolding ---------- */
@@ -691,7 +1579,7 @@ select {
 
 .metric-hint {
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--faint);
 }
 
@@ -768,7 +1656,7 @@ select {
 .action-note {
   display: block;
   margin-top: 1px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--faint);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -805,6 +1693,12 @@ select {
 
 .el-button {
   font-weight: 500;
+}
+
+.el-button:focus-visible {
+  outline: 2px solid var(--accent-deep);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 
 .el-button--primary {
@@ -918,6 +1812,14 @@ select {
 @media (max-width: 900px) {
   .rail {
     display: none;
+  }
+
+  .focus-dock {
+    display: none;
+  }
+
+  .focus-mobile-trigger {
+    display: inline-flex;
   }
 
   .mobile-menu {

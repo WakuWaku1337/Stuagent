@@ -1,3 +1,7 @@
+/**
+ * 自检脚本：验证同一会话的互斥锁和陈旧锁恢复。
+ */
+
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';

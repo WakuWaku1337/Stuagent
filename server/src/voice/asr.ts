@@ -1,3 +1,7 @@
+/**
+ * 本地语音识别：检测 sherpa-onnx 模型、解析 WAV、清理转写文本并执行 ASR。
+ */
+
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -39,6 +43,10 @@ export class VoiceError extends Error {
 
 let recognizerPromise: Promise<OfflineRecognizer> | null = null;
 
+/**
+ * 检查本地 ASR 模型目录是否完整。
+ * @returns 可加载时为 true。
+ */
 export function asrModelReady(): boolean {
   return existsSync(MODEL_FILE) && existsSync(TOKENS_FILE);
 }
@@ -90,6 +98,11 @@ interface WavData {
   durationMs: number;
 }
 
+/**
+ * 解析 WAV 头并校验 PCM 格式、声道数和采样率。
+ * @param buffer WAV 文件内容。
+ * @returns 音频采样与格式信息。
+ */
 export function parseWav(buffer: Buffer): WavData {
   if (
     buffer.length < 44 ||
@@ -146,6 +159,11 @@ export function parseWav(buffer: Buffer): WavData {
   return { samples, sampleRate: format.sampleRate, channels: format.channels, durationMs };
 }
 
+/**
+ * 清理识别结果中的空白和常见标点噪声。
+ * @param text 原始转写。
+ * @returns 可展示文本。
+ */
 export function cleanTranscript(text: string): string {
   return text
     .replace(/\s+/g, ' ')
@@ -153,6 +171,11 @@ export function cleanTranscript(text: string): string {
     .trim();
 }
 
+/**
+ * 把 16k 单声道 WAV 转为文字，并复用单例识别器。
+ * @param buffer WAV 文件内容。
+ * @returns 识别文本。
+ */
 export async function transcribeWav(buffer: Buffer) {
   const wav = parseWav(buffer);
   const recognizer = await getRecognizer();

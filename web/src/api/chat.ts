@@ -1,3 +1,7 @@
+/**
+ * 聊天 API 客户端：解析 SSE 事件并回调文本增量、引用、可视化、续写和错误。
+ */
+
 import type { MessageAttachment } from './conversations';
 import type { Visualization } from './visualize';
 
@@ -10,6 +14,10 @@ export interface Citation {
   page: number;
   score: number;
   snippet: string;
+  authority_tier?: number;
+  version?: number;
+  conflict_group?: string;
+  conflict_status?: 'open' | 'resolved';
 }
 
 export interface ChatStreamEvent {
@@ -104,6 +112,17 @@ function parseStream(
   })();
 }
 
+/**
+ * 发送聊天请求并消费 SSE：同一轮发送复用 clientRequestId；仅在尚未收到任何事件时重试，避免重复生成。
+ * @param conversationId 目标会话；为空时由服务端新建会话。
+ * @param message 用户文本。
+ * @param onEvent 每个 SSE 事件的回调。
+ * @param signal 用于停止生成/请求的取消信号。
+ * @param reasoning 可选思考强度。
+ * @param mediaIds 可选图片媒体 ID。
+ * @param action 继续生成或重新生成。
+ * @returns 流正常结束或不可重试错误被抛出时完成。
+ */
 export async function streamChatIn(
   conversationId: string | null,
   message: string,
