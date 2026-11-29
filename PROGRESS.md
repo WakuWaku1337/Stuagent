@@ -20,11 +20,12 @@
 
 - 提交边界：写入 `docs/agents/issue-tracker.md`——一 ticket 一 commit、分支 `ticket/NN-slug`、合并前 `git status` 干净。本次番茄钟 8 个新文件 + 6 处接线全堆在工作区，review 与 PR 只能手工圈范围。
 - review 规则：新增 `CODING_STANDARDS.md`（单实例副作用、业务冲突不是错误、自检断言对齐验收口径、读路径不写库），`AGENTS.md` 加一行指针；机械项明确交给 CI。
-- CI：新增 `.github/workflows/ci.yml`，`server/src/**`、`server/scripts/**`、`web/**`、`shared/**` 改动跑 `tsc --noEmit` + Web 构建 + `check:focus`；原有 `viz-ci.yml` 不动。首次 push 后需看 GitHub 侧实际运行结果。
+- CI：新增 `.github/workflows/ci.yml`，`server/src/**`、`server/scripts/**`、`web/**`、`shared/**` 改动跑 `tsc --noEmit` + Web 构建 + `check:focus`；原有 `viz-ci.yml` 不动。首推后在 GitHub 实跑通过（run 46234437947，7 步全 success）。
 - `check-focus` 改为默认 `mkdtemp` 临时库，不设 `EDU_DATA_DIR` 也能跑，仍支持显式指定；不设环境变量实测 32/32 PASS。
 - 生产文档：新增 `docs/agents/deploy.md`（备份、回滚标签、逐文件 scp、远程查库传脚本不内联、验收账号清理仅限无资料账号的 5 张表）。
 - 换行：新增 `.gitattributes`（`* text=auto eol=lf`），消除每条 git 命令约 90 行 CRLF 警告。
 - 未做：eslint/prettier（全仓库尚未格式化，一次性接入会炸出大量改动，需单独一轮）；`user:delete` 脚本（涉及 27 张带 `learner_id` 的表、`uploads` 与向量库，先文档化清理边界）。
+- 推送：`1fc51be` feat（番茄钟 + 既有功能收口，249 文件）、`7bd65bb` chore（护栏 6 文件）已推 `origin/main`；生产源码目录同步文档与 `check-focus.ts`，运行时文件哈希与服务端一致，未重建镜像。
 
 ## 2026-11-29 · 治理台质量事件与元数据识别
 
