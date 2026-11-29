@@ -147,11 +147,18 @@ select {
   z-index: 5;
 }
 
+.topbar-heading {
+  min-width: 0;
+}
+
 .topbar-title {
   font-family: var(--font-serif);
   font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .topbar-sub {
@@ -383,170 +390,6 @@ select {
   color: rgba(255, 255, 255, 0.58);
 }
 
-.focus-dock {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px 12px 20px;
-  border-top: 1px solid var(--rail-line);
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.focus-dock-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.focus-dock-kicker {
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  color: rgba(255, 255, 255, 0.56);
-}
-
-.focus-dock-time {
-  font-family: var(--font-num);
-  font-size: 18px;
-  line-height: 1.05;
-  color: rgba(255, 255, 255, 0.92);
-  font-variant-numeric: tabular-nums;
-}
-
-.focus-dock-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.focus-dock-button {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.88);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.focus-dock-button:hover {
-  border-color: rgba(255, 255, 255, 0.28);
-  background: rgba(255, 255, 255, 0.11);
-  color: #fff;
-}
-
-.focus-dock-button:focus-visible {
-  outline: 2px solid #9fb3ff;
-  outline-offset: 2px;
-}
-
-.focus-dock-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.focus-dock-button.primary {
-  border-color: transparent;
-  background: #2f5bea;
-  color: #fff;
-}
-
-.focus-dock-button.primary:hover {
-  background: #3c67f0;
-}
-
-.focus-dock-button.quiet {
-  border-color: transparent;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.55);
-}
-
-.focus-dock-button.quiet:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-}
-
-.focus-dock-button.takeover {
-  width: auto;
-  padding: 0 9px;
-  font-size: 11.5px;
-  white-space: nowrap;
-  border-color: rgba(159, 179, 255, 0.35);
-  background: rgba(47, 91, 234, 0.18);
-  color: #dbe4ff;
-}
-
-.focus-dock-button.takeover:hover {
-  border-color: rgba(159, 179, 255, 0.6);
-  background: rgba(47, 91, 234, 0.3);
-}
-
-.focus-dock-button.rest {
-  border-color: transparent;
-  background: #2f5bea;
-  color: #fff;
-}
-
-.focus-dock-button.rest:hover {
-  background: #3c67f0;
-}
-
-.focus-dock-button.skip-rest {
-  width: auto;
-  padding: 0 7px;
-  font-size: 11px;
-  white-space: nowrap;
-  color: rgba(255, 255, 255, 0.66);
-}
-
-.focus-settings {
-  position: absolute;
-  right: 10px;
-  bottom: calc(100% + 10px);
-  left: 10px;
-  z-index: 20;
-  padding: 12px 12px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
-  background: #0d1b2a;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.38);
-}
-
-.focus-settings-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
-  font-size: 11.5px;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.focus-settings-head button {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.55);
-  cursor: pointer;
-}
-
-.focus-settings-head button:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-}
-
 .focus-panel-tabs {
   display: flex;
   gap: 3px;
@@ -725,23 +568,6 @@ select {
   color: rgba(255, 255, 255, 0.42);
   font-size: 10px;
   line-height: 1.45;
-}
-
-.focus-task-confirm {
-  position: absolute;
-  right: 10px;
-  bottom: calc(100% + 10px);
-  left: 10px;
-  z-index: 30;
-  padding: 12px;
-  border: 1px solid rgba(159, 179, 255, 0.34);
-  border-radius: 12px;
-  background: #0d1b2a;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
-}
-
-.focus-task-confirm.invalid {
-  border-color: rgba(214, 168, 96, 0.4);
 }
 
 .focus-task-confirm-kicker {
@@ -1013,6 +839,136 @@ select {
   color: rgba(255, 255, 255, 0.38);
   font-size: 10px;
   line-height: 1.5;
+}
+
+/* ---------- Focus entry (topbar) ---------- */
+.focus-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 30px;
+  padding: 0 4px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.focus-chip:hover {
+  border-color: #c9d4ea;
+  background: #f8faff;
+}
+
+.focus-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.focus-chip-main:focus-visible,
+.focus-chip-action:focus-visible {
+  outline: 2px solid rgba(47, 91, 234, 0.35);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.focus-chip-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.focus-chip-dot.active {
+  background: #2f5bea;
+  box-shadow: 0 0 0 3px rgba(47, 91, 234, 0.14);
+}
+
+.focus-chip-label {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.focus-chip-time {
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.focus-chip-action {
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.focus-chip-action:hover {
+  background: rgba(47, 91, 234, 0.09);
+  color: #2f5bea;
+}
+
+.focus-chip-action.solid {
+  background: #2f5bea;
+  color: #fff;
+}
+
+.focus-chip-action.solid:hover {
+  background: #3c67f0;
+  color: #fff;
+}
+
+.focus-chip-action.word {
+  width: auto;
+  padding: 0 9px;
+}
+
+.focus-chip-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.focus-chip-word {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.focus-pop.el-popover.el-popper {
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  background: #0d1b2a;
+  box-shadow: 0 22px 54px rgba(13, 27, 42, 0.34);
+  overflow: hidden;
+}
+
+.focus-pop .focus-sheet {
+  padding: 16px;
+}
+
+.focus-pop .focus-sheet-timer > span:first-child {
+  font-size: 38px;
+}
+
+.focus-pop .focus-sheet-task {
+  max-width: 240px;
 }
 
 /* ---------- Focus mobile ---------- */
@@ -1809,12 +1765,19 @@ select {
   }
 }
 
+@media (max-width: 1180px) {
+  /* 顶栏挤下番茄钟入口后，日期让位给功能控件。 */
+  .topbar-date {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .rail {
     display: none;
   }
 
-  .focus-dock {
+  .focus-chip {
     display: none;
   }
 

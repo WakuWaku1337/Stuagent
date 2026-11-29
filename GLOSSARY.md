@@ -45,5 +45,5 @@
 ## 事实来源
 
 - 设计：`智学Agent项目设计文档.md` §5.7.10、§6.8；`施工文档-番茄钟专注功能.md`。
-- 实现：`server/src/documents/clean.ts`、`quality.ts`、`dedupe.ts`、`persist.ts`、`service.ts`、`server/src/governance/conflicts.ts`、`server/src/rag/milvus.ts`、`server/src/rag/service.ts`、`server/src/routes/governance.ts`、`web/src/views/GovernanceView.vue`、`web/src/views/ChatView.vue`；番茄钟为 `server/src/learning/focus.ts`、`server/src/routes/focus.ts`、`server/src/store.ts`、`web/src/stores/focus.ts`、`web/src/components/FocusTimer.vue`、`FocusPanel.vue`、`FocusMobile.vue`。
+- 实现：`server/src/documents/clean.ts`、`quality.ts`、`dedupe.ts`、`persist.ts`、`service.ts`、`server/src/governance/conflicts.ts`、`server/src/rag/milvus.ts`、`server/src/rag/service.ts`、`server/src/routes/governance.ts`、`web/src/views/GovernanceView.vue`、`web/src/views/ChatView.vue`；番茄钟为 `server/src/learning/focus.ts`、`server/src/routes/focus.ts`、`server/src/store.ts`、`web/src/stores/focus.ts`、`web/src/components/FocusEntry.vue`、`FocusSheet.vue`、`FocusPanel.vue`。
 - 决策记录：`docs/adr/0001-rag-data-governance.md`。

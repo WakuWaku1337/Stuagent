@@ -6,7 +6,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ArrowDown, Menu, SwitchButton, User } from '@element-plus/icons-vue';
 import { ElNotification } from 'element-plus';
 import SideNav from './components/SideNav.vue';
-import FocusMobile from './components/FocusMobile.vue';
+import FocusEntry from './components/FocusEntry.vue';
 import { api } from './api/data';
 import { useAuthStore } from './stores/auth';
 import { useFocusStore } from './stores/focus';
@@ -163,12 +163,12 @@ onBeforeUnmount(stopProbe);
           aria-label="打开导航"
           @click="navOpen = true"
         />
-        <div>
+        <div class="topbar-heading">
           <h1 class="topbar-title">{{ title }}</h1>
           <p v-if="subtitle" class="topbar-sub">{{ subtitle }}</p>
         </div>
         <div class="topbar-spacer" />
-        <FocusMobile />
+        <FocusEntry />
         <router-link v-if="dueReviews > 0" to="/wrongbook" class="review-pill">
           待复习 {{ dueReviews }}
         </router-link>

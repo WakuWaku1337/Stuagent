@@ -25,7 +25,6 @@ import type { Component } from 'vue';
 
 import { computed } from 'vue';
 import { useAuthStore } from '../stores/auth';
-import FocusTimer from './FocusTimer.vue';
 
 defineEmits<{ navigate: [] }>();
 
@@ -122,8 +121,6 @@ function isActive(to: string) {
         </router-link>
       </div>
     </nav>
-
-    <FocusTimer />
 
     <div class="nav-foot">
       EduPi 0.1 · 高中学习智能体
