@@ -12,6 +12,7 @@
 - `FocusTimer.vue` 与 `FocusMobile.vue` 合并为 `FocusEntry.vue` + `FocusSheet.vue`，`init()` 从三处调用收到一处；侧栏只保留导航。
 - ≤1180px 隐藏顶栏日期、≤900px 换手机胶囊、标题超长省略；1280/939/760/390 四档实测无横向溢出。
 - 交互冒烟：开始 `专注中 14:58`、暂停、浮层打开/点外部关闭、继续、跳过回空闲，控制台零错误；施工文档 §3.1、§8.1、§13.1 同步。
+- 生产已发布：镜像 `sha256:3ed96a4f…`，入口 `index-BsVxhfy8.js` / `index-DPLm7DdY.css`，容器 `healthy`、`/health` 200；回滚标签 `docker-edu-agent:rollback-20261129-entry`，备份 `edu-2026-11-29T06-56-41.db`。
 
 ## 2026-11-29 · 番茄钟专注功能（T1–T7）
 
