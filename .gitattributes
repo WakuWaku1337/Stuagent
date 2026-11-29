@@ -1,0 +1,15 @@
+# 统一换行，避免 Windows 检出时每条 git 命令刷 CRLF 警告
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.db binary
+*.sqlite binary

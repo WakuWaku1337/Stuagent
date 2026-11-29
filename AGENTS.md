@@ -11,3 +11,11 @@ Five canonical triage labels with default names (`needs-triage`, `needs-info`, `
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+### Coding standards
+
+Judgement rules enforced during review: `CODING_STANDARDS.md`. Mechanical checks live in `.github/workflows/ci.yml`.
+
+### Production
+
+Release, verification and rollback: `docs/agents/deploy.md`.

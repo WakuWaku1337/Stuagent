@@ -26,6 +26,17 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` unless the user owns it. Before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
+## 提交边界
+
+一个 ticket 一个提交，不把多轮工作堆在工作区。
+
+- 开工前 `git status` 干净；分支 `ticket/<NN>-<slug>`，如 `ticket/09-focus-mobile`。
+- 收工前只 `git add` 本 ticket 涉及的文件，提交信息 `feat(scope): ...` / `fix(scope): ...`。
+- 文档改动随对应 ticket 一起提交，不要单独堆积。
+- 合并前 `git status --porcelain` 必须无输出。
+
+工作区堆到上百个文件后，review 只能手工圈范围、PR 开不出来、回滚只能靠镜像标签，没法 revert。提交边界就是这几件事的成本下限。
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

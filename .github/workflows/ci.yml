@@ -1,0 +1,38 @@
+name: ci
+
+on:
+  push:
+    paths:
+      - 'server/src/**'
+      - 'server/scripts/**'
+      - 'web/**'
+      - 'shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    paths:
+      - 'server/src/**'
+      - 'server/scripts/**'
+      - 'web/**'
+      - 'shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ci.yml'
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Type check server
+        run: npx tsc -p server/tsconfig.json --noEmit
+      - name: Build web
+        run: npm run build --workspace web
+      - name: Focus checks
+        run: npm run check:focus --workspace server
